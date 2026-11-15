@@ -473,6 +473,8 @@
          * Hacer que la lista de atributos seleccionados sea ordenable
          */
         setupSelectedSortable: function() {
+            this.updateSelectedOrderControls();
+
             if (typeof $.fn.sortable !== 'undefined') {
                 $('#polycor-selected-list').sortable({
                     handle: '.polycor-drag-handle',
