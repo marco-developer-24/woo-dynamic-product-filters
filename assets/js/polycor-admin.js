@@ -135,6 +135,7 @@
             this.setupCategoryPreview();
             this.setupAttributeSelection();
             this.setupRemoveAttribute();
+            this.setupSelectedOrderControls();
             this.setupSelectedSortable();
         },
 
@@ -174,6 +175,22 @@
 
             $('<button>', {
                 type: 'button',
+                'class': 'button button-small polycor-move-attr polycor-move-up',
+                'aria-label': 'Mover ' + name + ' hacia arriba',
+                title: 'Mover hacia arriba',
+                text: '↑'
+            }).appendTo($item);
+
+            $('<button>', {
+                type: 'button',
+                'class': 'button button-small polycor-move-attr polycor-move-down',
+                'aria-label': 'Mover ' + name + ' hacia abajo',
+                title: 'Mover hacia abajo',
+                text: '↓'
+            }).appendTo($item);
+
+            $('<button>', {
+                type: 'button',
                 'class': 'button button-small polycor-remove-attr',
                 'aria-label': 'Quitar ' + name,
                 text: '×'
@@ -195,6 +212,51 @@
                     type: 'hidden',
                     name: 'attributes[]'
                 }).val(slug).appendTo($container);
+            });
+
+            this.updateSelectedOrderControls();
+        },
+
+        /**
+         * Mantener los controles de orden accesibles y sus estados actualizados.
+         */
+        updateSelectedOrderControls: function() {
+            const $items = $('#polycor-selected-list .polycor-selected-item');
+
+            $items.each(function(index) {
+                const $item = $(this);
+                const name = $item.find('.polycor-selected-name').text().trim();
+
+                $item.find('.polycor-move-up')
+                    .prop('disabled', index === 0)
+                    .attr('aria-label', 'Mover ' + name + ' hacia arriba');
+
+                $item.find('.polycor-move-down')
+                    .prop('disabled', index === $items.length - 1)
+                    .attr('aria-label', 'Mover ' + name + ' hacia abajo');
+            });
+        },
+
+        /**
+         * Permitir reordenar atributos sin usar arrastrar y soltar.
+         */
+        setupSelectedOrderControls: function() {
+            $(document).on('click', '.polycor-move-up, .polycor-move-down', function() {
+                const $button = $(this);
+                const $item = $button.closest('.polycor-selected-item');
+
+                if ($button.hasClass('polycor-move-up')) {
+                    const $previous = $item.prev('.polycor-selected-item');
+                    if (!$previous.length) return;
+                    $item.insertBefore($previous);
+                } else {
+                    const $next = $item.next('.polycor-selected-item');
+                    if (!$next.length) return;
+                    $item.insertAfter($next);
+                }
+
+                PolycorAdmin.updateHiddenInputs();
+                $button.focus();
             });
         },
 
