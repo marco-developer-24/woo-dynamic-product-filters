@@ -112,6 +112,8 @@ $selected_attributes = isset($selected_attributes) && is_array($selected_attribu
                                 <div class="polycor-selected-item" data-slug="<?php echo esc_attr($attr['slug']); ?>">
                                     <span class="polycor-drag-handle dashicons dashicons-menu" aria-hidden="true"></span>
                                     <span class="polycor-selected-name"><?php echo esc_html($attr['name']); ?></span>
+                                    <button type="button" class="button button-small polycor-move-attr polycor-move-up" aria-label="<?php echo esc_attr(sprintf(__('Mover %s hacia arriba', 'polycor-filters'), $attr['name'])); ?>" title="<?php esc_attr_e('Mover hacia arriba', 'polycor-filters'); ?>">↑</button>
+                                    <button type="button" class="button button-small polycor-move-attr polycor-move-down" aria-label="<?php echo esc_attr(sprintf(__('Mover %s hacia abajo', 'polycor-filters'), $attr['name'])); ?>" title="<?php esc_attr_e('Mover hacia abajo', 'polycor-filters'); ?>">↓</button>
                                     <button type="button" class="button button-small polycor-remove-attr" aria-label="<?php echo esc_attr(sprintf(__('Quitar %s', 'polycor-filters'), $attr['name'])); ?>">×</button>
                                 </div>
                             <?php endforeach; ?>
