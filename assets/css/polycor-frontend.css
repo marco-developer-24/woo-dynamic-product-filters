@@ -628,3 +628,39 @@
     outline-offset: 4px;
 }
 
+/* Mobile touch targets: keep interactive controls comfortable to tap. */
+@media screen and (max-width: 768px) {
+    .polycor-filter-title {
+        min-height: 44px;
+    }
+
+    .polycor-filter-options.polycor-style-checkboxes a {
+        box-sizing: border-box;
+        min-height: 44px;
+        padding: 10px 8px;
+    }
+
+    .polycor-filter-options.polycor-style-buttons a {
+        box-sizing: border-box;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 16px;
+    }
+
+    .polycor-active-filter-chip .polycor-remove-filter {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    .polycor-pagination .page-numbers a,
+    .polycor-pagination .page-numbers span {
+        box-sizing: border-box;
+        min-width: 44px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+}
