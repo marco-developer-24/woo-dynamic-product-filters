@@ -756,3 +756,104 @@
         margin-left: 0;
     }
 }
+
+/* Mobile mapping table: present each row as a readable card. */
+@media screen and (max-width: 782px) {
+    .wrap.polycor-admin-wrap .wp-list-table {
+        display: block;
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        clip-path: inset(50%);
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody {
+        display: grid;
+        gap: 14px;
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody tr {
+        display: block;
+        overflow: hidden;
+        border: 1px solid var(--polycor-border);
+        border-radius: var(--polycor-radius-md);
+        background: var(--polycor-white);
+        box-shadow: var(--polycor-shadow);
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody td {
+        display: grid;
+        grid-template-columns: minmax(105px, 34%) minmax(0, 1fr);
+        align-items: start;
+        gap: 12px;
+        width: auto;
+        padding: 12px 14px;
+        border-bottom: 1px solid #edf1f6;
+        overflow-wrap: anywhere;
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody td:last-child {
+        border-bottom: 0;
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody td::before {
+        color: var(--polycor-muted);
+        content: "";
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: .035em;
+        text-transform: uppercase;
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody td:nth-child(1)::before {
+        content: "Categoría";
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody td:nth-child(2)::before {
+        content: "Atributos asignados";
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody td:nth-child(3)::before {
+        content: "Cantidad";
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table tbody td:nth-child(4)::before {
+        content: "Acciones";
+    }
+
+    .wrap.polycor-admin-wrap .wp-list-table .polycor-attribute-list {
+        min-width: 0;
+    }
+
+    .wrap.polycor-admin-wrap .polycor-row-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .wrap.polycor-admin-wrap .polycor-row-actions > .button,
+    .wrap.polycor-admin-wrap .polycor-row-actions > form,
+    .wrap.polycor-admin-wrap .polycor-row-actions > form .button {
+        box-sizing: border-box;
+        width: 100%;
+        min-height: 40px;
+        text-align: center;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .wrap.polycor-admin-wrap .wp-list-table tbody td {
+        grid-template-columns: 1fr;
+        gap: 6px;
+    }
+}
