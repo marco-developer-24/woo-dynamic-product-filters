@@ -35,14 +35,6 @@ function polycor_uninstall_options() {
     delete_transient('polycor_admin_notices');
 }
 
-/**
- * Limpiar caché
- */
-function polycor_uninstall_cache() {
-    wp_cache_flush();
-}
-
 // Ejecutar limpieza
 polycor_uninstall_database();
 polycor_uninstall_options();
-polycor_uninstall_cache();
