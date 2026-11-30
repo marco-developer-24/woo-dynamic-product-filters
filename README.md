@@ -73,9 +73,9 @@ The shortcodes retain the historical polycor_ prefix for compatibility with the 
 
 Category-to-attribute mappings are stored in a dedicated database table. They are configuration data, not temporary cache.
 
-**Important:** deleting the plugin through WordPress runs its uninstall routine, which drops the mappings table, deletes plugin options and transients, and calls wp_cache_flush(). That cache call flushes the WordPress object cache globally, not only entries belonging to this plugin.
+**Important:** deleting the plugin through WordPress runs its uninstall routine, which drops the mappings table and deletes plugin options and transients. This is destructive to the plugin's saved mappings; export or record them before uninstalling if you may need them later. The uninstall routine does not flush the WordPress object cache globally.
 
-Export or record the mappings before uninstalling if you may need them later. Review the uninstall behavior carefully on a staging copy before removing the plugin from a production store.
+Review the uninstall behavior carefully on a staging copy before removing the plugin from a production store.
 
 ## Validation checklist
 
