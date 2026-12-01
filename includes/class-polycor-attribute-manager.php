@@ -164,34 +164,58 @@ public function get_attribute_terms_with_count($attribute_slug, $category_id) {
     // meta_query estándar de WC: respeta configuración de stock y visibilidad de catálogo
     $wc_meta_query = WC()->query->get_meta_query();
 
-    // ---------------------------------------------------------
-    // POR CADA TÉRMINO → contar productos
-    // ---------------------------------------------------------
+    // Obtener una sola vez los productos publicados de la categoría.
+    // El filtro de visibilidad/stock de WooCommerce se conserva.
+    $product_ids = wc_get_products([
+        'status'     => 'publish',
+        'limit'      => -1,
+        'return'     => 'ids',
+        'tax_query'  => [
+            [
+                'taxonomy' => 'product_cat',
+                'field'    => 'term_id',
+                'terms'    => [$category_id],
+            ],
+        ],
+        'meta_query' => $wc_meta_query,
+    ]);
+
+    if (empty($product_ids)) {
+        set_transient($cache_key, [], 6 * HOUR_IN_SECONDS);
+        return [];
+    }
+
+    // Recuperar las relaciones producto-término en una sola operación.
+    $product_terms = wp_get_object_terms(
+        $product_ids,
+        $taxonomy,
+        ['fields' => 'all_with_object_id']
+    );
+
+    if (is_wp_error($product_terms)) {
+        return [];
+    }
+
+    // Contar cada relación una sola vez por término y producto.
+    $counts = [];
+    $counted_relationships = [];
+
+    foreach ($product_terms as $product_term) {
+        $term_id   = (int) $product_term->term_id;
+        $object_id = (int) $product_term->object_id;
+
+        if (isset($counted_relationships[$term_id][$object_id])) {
+            continue;
+        }
+
+        $counted_relationships[$term_id][$object_id] = true;
+        $counts[$term_id] = ($counts[$term_id] ?? 0) + 1;
+    }
+
     $results = [];
 
     foreach ($terms as $term) {
-
-        $products = wc_get_products([
-            'status'     => 'publish',
-            'limit'      => -1,
-            'return'     => 'ids',
-            'tax_query'  => [
-                'relation' => 'AND',
-                [
-                    'taxonomy' => 'product_cat',
-                    'field'    => 'term_id',
-                    'terms'    => [$category_id],
-                ],
-                [
-                    'taxonomy' => $taxonomy,
-                    'field'    => 'slug',
-                    'terms'    => [$term->slug],
-                ],
-            ],
-            'meta_query' => $wc_meta_query,
-        ]);
-
-        $count = count($products);
+        $count = $counts[$term->term_id] ?? 0;
 
         if ($count > 0) {
             $term->count = $count;
