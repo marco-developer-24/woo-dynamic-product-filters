@@ -76,7 +76,7 @@ class PolyCor_Dynamic_Filters {
 
             $attr = str_replace('filter_', '', $key);
 
-            if (!in_array($attr, $allowed)) {
+            if (!in_array($attr, $allowed, true)) {
                 $to_remove[] = $key;
                 $changed     = true;
             }
@@ -104,16 +104,32 @@ class PolyCor_Dynamic_Filters {
 
             if (strpos($key, 'filter_') !== 0) continue;
 
-            $attr = str_replace('filter_', '', $key);
-            if (!in_array($attr, $allowed, true)) continue;
+            $attr = substr($key, strlen('filter_'));
+
+            if ($attr === '' || !in_array($attr, $allowed, true)) {
+                continue;
+            }
 
             // Query parameters can be arrays (e.g. filter_color[]=red).
             // Ignore malformed values before passing them to string functions.
-            if (!is_string($value)) continue;
+            if (!is_string($value)) {
+                continue;
+            }
 
-            $terms = array_filter(
-                array_map('sanitize_title', explode(',', $value))
+            $value = wp_unslash($value);
+            $terms = array_map(
+                'sanitize_title',
+                explode(',', $value)
             );
+
+            // Preserve the valid term slug "0": the default array_filter
+            // callback would discard it because the string is falsey in PHP.
+            $terms = array_values(array_unique(array_filter(
+                $terms,
+                static function ($term) {
+                    return $term !== '';
+                }
+            )));
 
             if (!empty($terms)) {
                 $filters[$attr] = $terms;
