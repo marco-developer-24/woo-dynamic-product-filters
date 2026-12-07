@@ -46,3 +46,6 @@ jobs:
 
       - name: Run URL filter parsing tests
         run: php tests/test-filter-query-parsing.php
+
+      - name: Run WooCommerce query composition tests
+        run: php tests/test-query-composition.php
