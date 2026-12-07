@@ -43,3 +43,6 @@ jobs:
           for file in "${php_files[@]}"; do
             php -l "$file"
           done
+
+      - name: Run URL filter parsing tests
+        run: php tests/test-filter-query-parsing.php
