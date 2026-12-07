@@ -105,6 +105,18 @@ assert_same(
     'parses a single allowed term'
 );
 
+$_GET = [
+    'filter_color' => ['red', 'blue'],
+    'filter_brand' => ',,,',
+    'filter_size' => '0',
+    'filter_code' => 'red,blue',
+];
+assert_same(
+    ['filter_color', 'filter_brand'],
+    $invalid_args->invoke($filters, ['color', 'brand', 'size', 'code']),
+    'removes array-shaped and empty filter values while preserving valid scalar slugs including zero'
+);
+
 $_GET = ['filter_color' => 'red, blue,red'];
 assert_same(
     ['color' => ['red', 'blue']],

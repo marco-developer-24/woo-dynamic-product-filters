@@ -84,7 +84,7 @@ class PolyCor_Dynamic_Filters {
 
         $to_remove = [];
 
-        foreach (array_keys($_GET) as $key) {
+        foreach ($_GET as $key => $value) {
 
             if (!is_string($key) || strpos($key, 'filter_') !== 0) {
                 continue;
@@ -93,6 +93,30 @@ class PolyCor_Dynamic_Filters {
             $attr = substr($key, strlen('filter_'));
 
             if ($attr === '' || !in_array($attr, (array) $allowed, true)) {
+                $to_remove[] = $key;
+                continue;
+            }
+
+            // The frontend uses comma-separated scalar slugs. Array-shaped
+            // values and values that sanitize to no terms cannot be applied.
+            if (!is_string($value)) {
+                $to_remove[] = $key;
+                continue;
+            }
+
+            $terms = array_map(
+                'sanitize_title',
+                explode(',', wp_unslash($value))
+            );
+
+            $has_valid_term = (bool) array_filter(
+                $terms,
+                static function ($term) {
+                    return $term !== '';
+                }
+            );
+
+            if (!$has_valid_term) {
                 $to_remove[] = $key;
             }
         }
