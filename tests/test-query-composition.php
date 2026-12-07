@@ -13,6 +13,7 @@ $GLOBALS['polycor_test_queried_object_id'] = 42;
 $GLOBALS['polycor_test_taxonomies'] = ['pa_color', 'pa_brand'];
 
 function add_action($hook, $callback, $priority = 10) {}
+function wp_unslash($value) { return is_string($value) ? stripslashes($value) : $value; }
 function is_admin() { return $GLOBALS['polycor_test_is_admin']; }
 function is_product_category() { return $GLOBALS['polycor_test_is_product_category']; }
 function get_queried_object_id() { return $GLOBALS['polycor_test_queried_object_id']; }
