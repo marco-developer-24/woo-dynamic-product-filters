@@ -60,32 +60,44 @@ class PolyCor_Dynamic_Filters {
      * -------------------------------------------------------------- */
     public function normalize_url() {
 
-        if (!is_product_category()) return;
+        if (!is_product_category()) {
+            return;
+        }
 
         $cat_id  = get_queried_object_id();
         $allowed = $this->mapper->get_allowed_attribute_slugs($cat_id);
+        $to_remove = $this->get_invalid_filter_query_args($allowed);
 
-        if (empty($allowed)) return;
-
-        $changed   = false;
-        $to_remove = [];
-
-        foreach ($_GET as $key => $value) {
-
-            if (strpos($key, 'filter_') !== 0) continue;
-
-            $attr = str_replace('filter_', '', $key);
-
-            if (!in_array($attr, $allowed, true)) {
-                $to_remove[] = $key;
-                $changed     = true;
-            }
-        }
-
-        if ($changed) {
+        if (!empty($to_remove)) {
             wp_safe_redirect(remove_query_arg($to_remove));
             exit;
         }
+    }
+
+    /**
+     * Get filter query arguments that are not mapped to the current category.
+     *
+     * @param array $allowed Allowed attribute slugs.
+     * @return array Query argument keys to remove.
+     */
+    private function get_invalid_filter_query_args($allowed) {
+
+        $to_remove = [];
+
+        foreach (array_keys($_GET) as $key) {
+
+            if (!is_string($key) || strpos($key, 'filter_') !== 0) {
+                continue;
+            }
+
+            $attr = substr($key, strlen('filter_'));
+
+            if ($attr === '' || !in_array($attr, (array) $allowed, true)) {
+                $to_remove[] = $key;
+            }
+        }
+
+        return $to_remove;
     }
 
 

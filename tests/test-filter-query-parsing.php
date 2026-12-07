@@ -59,6 +59,45 @@ $mapper_property->setValue($filters, new PolyCor_Test_Category_Mapper([
 $parser = $reflection->getMethod('get_url_filters');
 $parser->setAccessible(true);
 
+$invalid_args = $reflection->getMethod('get_invalid_filter_query_args');
+$invalid_args->setAccessible(true);
+
+$_GET = [
+    'filter_color' => ['red', 'blue'],
+    'filter_unknown' => 'green',
+    'filter_' => 'empty',
+    'orderby' => 'price',
+];
+assert_same(
+    ['filter_unknown', 'filter_'],
+    $invalid_args->invoke($filters, ['color']),
+    'identifies unknown and empty filter attributes without rejecting allowed array values'
+);
+
+$_GET = [
+    'filter_filter_color' => 'red',
+    'filter_color' => 'blue',
+];
+assert_same(
+    ['filter_filter_color'],
+    $invalid_args->invoke($filters, ['color']),
+    'extracts the attribute slug from the filter prefix only once'
+);
+
+$_GET = ['orderby' => 'price', 'min_price' => '10'];
+assert_same(
+    [],
+    $invalid_args->invoke($filters, []),
+    'does not remove unrelated query arguments when no filters are present'
+);
+
+$_GET = ['filter_color' => 'red'];
+assert_same(
+    ['filter_color'],
+    $invalid_args->invoke($filters, []),
+    'marks filter arguments as invalid when the category has no mapped attributes'
+);
+
 $_GET = ['filter_color' => 'red'];
 assert_same(
     ['color' => ['red']],
