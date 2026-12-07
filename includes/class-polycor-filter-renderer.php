@@ -205,10 +205,33 @@ class PolyCor_Filter_Renderer {
         $filters = [];
 
         foreach ($_GET as $key => $value) {
-            if (strpos($key, 'filter_') !== 0) continue;
-            if (empty($value)) continue;
 
-            $filters[$key] = array_map('trim', explode(',', sanitize_text_field($value)));
+            if (!is_string($key) || strpos($key, 'filter_') !== 0) {
+                continue;
+            }
+
+            // Filter URLs use comma-separated scalar term slugs. Ignore
+            // malformed array values instead of passing them to text helpers.
+            if (!is_string($value)) {
+                continue;
+            }
+
+            $terms = array_map(
+                'sanitize_title',
+                explode(',', wp_unslash($value))
+            );
+
+            // Keep "0" as a valid term slug and remove only empty values.
+            $terms = array_values(array_unique(array_filter(
+                $terms,
+                static function ($term) {
+                    return $term !== '';
+                }
+            )));
+
+            if (!empty($terms)) {
+                $filters[$key] = $terms;
+            }
         }
 
         return $filters;
