@@ -153,31 +153,43 @@ class PolyCor_Dynamic_Filters {
 
         if (empty($filters)) return;
 
-        // Leer la tax_query que WC ya estableció en priority 10
-        // (incluye filtros de product_visibility, product_cat, etc.)
-        $tax_query = (array) $query->get('tax_query');
+        // Preserve the complete query already assembled by WooCommerce and
+        // other extensions. Nesting it prevents our relation from replacing
+        // an existing OR relation or changing its internal grouping.
+        $existing_tax_query = (array) $query->get('tax_query');
 
-        // Si por alguna razón está vacía, obtener la base de WC directamente
-        if (empty($tax_query)) {
-            $tax_query = WC()->query->get_tax_query();
+        if (empty($existing_tax_query)) {
+            $existing_tax_query = (array) WC()->query->get_tax_query();
         }
 
-        $tax_query['relation'] = 'AND';
+        $filter_tax_query = [];
 
         foreach ($filters as $attr => $terms) {
 
             $taxonomy = 'pa_' . sanitize_title($attr);
-            if (!taxonomy_exists($taxonomy)) continue;
+            if (!taxonomy_exists($taxonomy)) {
+                continue;
+            }
 
-            $tax_query[] = [
+            $filter_tax_query[] = [
                 'taxonomy' => $taxonomy,
                 'field'    => 'slug',
                 'terms'    => $terms,
-                'operator' => 'IN'
+                'operator' => 'IN',
             ];
         }
 
-        $query->set('tax_query', $tax_query);
+        // An attribute may have been removed since its mapping was saved.
+        // In that case, leave the original WooCommerce query untouched.
+        if (empty($filter_tax_query)) {
+            return;
+        }
+
+        $query->set('tax_query', [
+            'relation' => 'AND',
+            $existing_tax_query,
+            ...$filter_tax_query,
+        ]);
 
         // Aplicar meta_query estándar de WC (stock, visibilidad) si no está ya establecida
         if (!$query->get('meta_query')) {
