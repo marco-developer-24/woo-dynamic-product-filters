@@ -49,3 +49,6 @@ jobs:
 
       - name: Run WooCommerce query composition tests
         run: php tests/test-query-composition.php
+
+      - name: Run active filter selection tests
+        run: php tests/test-active-filter-selections.php
