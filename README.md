@@ -92,6 +92,20 @@ Before deploying a change, verify:
 - [ ] The plugin works with the active theme and other catalog-related extensions.
 - [ ] Uninstall behavior is understood and any required mapping data has been backed up.
 
+## Automated tests
+
+The repository includes standalone PHP regression tests for the URL and query logic:
+
+```bash
+php tests/test-filter-query-parsing.php
+php tests/test-query-composition.php
+php tests/test-active-filter-selections.php
+```
+
+The GitHub Actions workflow runs these tests alongside PHP syntax validation on PHP 8.0–8.4 for pushes to `main` and pull requests.
+
+These tests use small WordPress/WooCommerce test doubles to isolate specific behaviors. They are not a substitute for integration testing in a real WordPress installation with WooCommerce enabled. Before a release, also validate product-category archives, filter links, active-filter removal, product visibility and stock settings, and compatibility with the active theme and catalog extensions on staging.
+
 ## Development principles
 
 Keep changes focused and reviewable. Separate interface changes from filtering logic, preserve existing compatibility contracts, and avoid claiming performance, security, or compatibility improvements without evidence.
