@@ -69,9 +69,9 @@ $_GET = [
     'orderby' => 'price',
 ];
 assert_same(
-    ['filter_unknown', 'filter_'],
+    ['filter_color', 'filter_unknown', 'filter_'],
     $invalid_args->invoke($filters, ['color']),
-    'identifies unknown and empty filter attributes without rejecting allowed array values'
+    'identifies array-shaped values and unknown or empty filter attributes'
 );
 
 $_GET = [
