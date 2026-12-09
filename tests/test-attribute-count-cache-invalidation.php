@@ -86,7 +86,11 @@ assert_same(
     array_keys($GLOBALS['polycor_test_hooks']),
     'registers hooks for product and taxonomy mutations'
 );
-assert_same(2, $GLOBALS['polycor_test_hooks']['set_object_terms'][0]['accepted_args'], 'registers the relationship hook with its accepted arguments');
+assert_same(2, $GLOBALS['polycor_test_hooks']['deleted_post'][0]['accepted_args'], 'receives the deleted product object for post-type validation');
+assert_same(6, $GLOBALS['polycor_test_hooks']['set_object_terms'][0]['accepted_args'], 'receives all relationship hook arguments');
+assert_same(3, $GLOBALS['polycor_test_hooks']['created_term'][0]['accepted_args'], 'receives taxonomy context when terms are created');
+assert_same(3, $GLOBALS['polycor_test_hooks']['edited_term'][0]['accepted_args'], 'receives taxonomy context when terms are edited');
+assert_same(3, $GLOBALS['polycor_test_hooks']['delete_term'][0]['accepted_args'], 'receives taxonomy context when terms are deleted');
 
 // Product save and stock changes advance the cache namespace.
 $manager->invalidate_attribute_count_cache();
