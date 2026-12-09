@@ -16,6 +16,9 @@ $GLOBALS['polycor_test_term_batches'] = [];
 $GLOBALS['polycor_test_fail_product_query'] = false;
 $GLOBALS['polycor_test_fail_term_query'] = false;
 
+function add_action($hook, $callback, $priority = 10, $accepted_args = 1) {
+    // Hook registration is covered independently by the cache invalidation suite.
+}
 function sanitize_title($value) {
     return strtolower(trim((string) $value));
 }
