@@ -36,7 +36,7 @@ class PolyCor_Attribute_Manager {
         add_action('set_object_terms', [$this, 'maybe_invalidate_attribute_count_cache'], 10, 6);
         add_action('created_term', [$this, 'maybe_invalidate_attribute_count_for_term'], 10, 3);
         add_action('edited_term', [$this, 'maybe_invalidate_attribute_count_for_term'], 10, 3);
-        add_action('delete_term', [$this, 'maybe_invalidate_attribute_count_for_term'], 10, 5);
+        add_action('delete_term', [$this, 'maybe_invalidate_attribute_count_for_term'], 10, 3);
     }
 
     /**

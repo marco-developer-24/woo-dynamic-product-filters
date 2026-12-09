@@ -101,6 +101,7 @@ php tests/test-filter-query-parsing.php
 php tests/test-query-composition.php
 php tests/test-active-filter-selections.php
 php tests/test-attribute-count-batching.php
+php tests/test-attribute-count-cache-invalidation.php
 ```
 
 The GitHub Actions workflow runs these tests alongside PHP syntax validation on PHP 8.0–8.4 for pushes to `main` and pull requests.

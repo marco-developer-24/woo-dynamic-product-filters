@@ -56,6 +56,9 @@ jobs:
       - name: Run batched attribute count tests
         run: php tests/test-attribute-count-batching.php
 
+      - name: Run attribute count cache invalidation tests
+        run: php tests/test-attribute-count-cache-invalidation.php
+
       - name: Run PHP test suite
         shell: bash
         run: |
