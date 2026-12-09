@@ -13,6 +13,8 @@ $GLOBALS['polycor_test_transients'] = [];
 $GLOBALS['polycor_test_product_pages'] = [];
 $GLOBALS['polycor_test_product_queries'] = [];
 $GLOBALS['polycor_test_term_batches'] = [];
+$GLOBALS['polycor_test_fail_product_query'] = false;
+$GLOBALS['polycor_test_fail_term_query'] = false;
 
 function sanitize_title($value) {
     return strtolower(trim((string) $value));
@@ -30,8 +32,10 @@ function set_transient($key, $value, $expiration) {
 function get_terms($taxonomy, $args = []) {
     return $GLOBALS['polycor_test_terms'];
 }
+class PolyCor_Test_WP_Error {}
+
 function is_wp_error($value) {
-    return false;
+    return $value instanceof PolyCor_Test_WP_Error;
 }
 function WC() {
     return (object) [
@@ -47,6 +51,10 @@ function WC() {
 }
 function wc_get_products($args) {
     $GLOBALS['polycor_test_product_queries'][] = $args;
+
+    if ($GLOBALS['polycor_test_fail_product_query']) {
+        return new PolyCor_Test_WP_Error();
+    }
     $page = (int) $args['page'];
     $ids = $GLOBALS['polycor_test_product_pages'][$page] ?? [];
 
@@ -58,6 +66,10 @@ function wc_get_products($args) {
 }
 function wp_get_object_terms($product_ids, $taxonomy, $args = []) {
     $GLOBALS['polycor_test_term_batches'][] = $product_ids;
+
+    if ($GLOBALS['polycor_test_fail_term_query']) {
+        return new PolyCor_Test_WP_Error();
+    }
     $relationships = [];
 
     foreach ($GLOBALS['polycor_test_terms_by_product'] as $product_id => $term_ids) {
@@ -131,5 +143,25 @@ assert_same(
 $cached_terms = $manager->get_attribute_terms_with_count('color', 42);
 assert_same(2, count($GLOBALS['polycor_test_product_queries']), 'reuses the cached result on subsequent calls');
 assert_same([3, 2], array_map(static function ($term) { return $term->count; }, $cached_terms), 'returns the cached term counts');
+
+// Empty catalogs are valid results and can be cached.
+$GLOBALS['polycor_test_product_pages'] = [];
+$empty_terms = $manager->get_attribute_terms_with_count('color', 43);
+assert_same([], $empty_terms, 'returns an empty result when the category has no matching products');
+assert_same([], get_transient('polycor_attr_color_cat_43'), 'caches a valid empty result');
+
+// Query failures must not be cached as if they were a valid empty catalog.
+$GLOBALS['polycor_test_fail_product_query'] = true;
+$product_error_result = $manager->get_attribute_terms_with_count('color', 44);
+assert_same([], $product_error_result, 'returns safely when WooCommerce product pagination fails');
+assert_same(false, get_transient('polycor_attr_color_cat_44'), 'does not cache a failed WooCommerce product query');
+$GLOBALS['polycor_test_fail_product_query'] = false;
+
+$GLOBALS['polycor_test_product_pages'] = [1 => [301]];
+$GLOBALS['polycor_test_fail_term_query'] = true;
+$term_error_result = $manager->get_attribute_terms_with_count('color', 45);
+assert_same([], $term_error_result, 'returns safely when term relationship retrieval fails');
+assert_same(false, get_transient('polycor_attr_color_cat_45'), 'does not cache a failed term relationship query');
+
 
 echo "\nAll batched attribute count tests passed.\n";

@@ -173,8 +173,7 @@ public function get_attribute_terms_with_count($attribute_slug, $category_id) {
         'page'       => 1,
         'paginate'   => true,
         'return'     => 'ids',
-        // A stable order prevents newly created products from shifting
-        // previously processed rows between paginated requests.
+        // Use a deterministic order for repeatable pagination.
         'orderby'    => 'ID',
         'order'      => 'ASC',
         'tax_query'  => [
