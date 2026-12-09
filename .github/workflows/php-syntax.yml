@@ -55,3 +55,11 @@ jobs:
 
       - name: Run batched attribute count tests
         run: php tests/test-attribute-count-batching.php
+
+      - name: Run PHP test suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test_file in tests/test-*.php; do
+            php "$test_file"
+          done
