@@ -164,12 +164,19 @@ public function get_attribute_terms_with_count($attribute_slug, $category_id) {
     // meta_query estándar de WC: respeta configuración de stock y visibilidad de catálogo
     $wc_meta_query = WC()->query->get_meta_query();
 
-    // Obtener una sola vez los productos publicados de la categoría.
-    // El filtro de visibilidad/stock de WooCommerce se conserva.
-    $product_ids = wc_get_products([
+    // Process products in bounded batches instead of loading every product
+    // ID and every term relationship into memory at once.
+    $batch_size = 200;
+    $product_query_args = [
         'status'     => 'publish',
-        'limit'      => -1,
+        'limit'      => $batch_size,
+        'page'       => 1,
+        'paginate'   => true,
         'return'     => 'ids',
+        // A stable order prevents newly created products from shifting
+        // previously processed rows between paginated requests.
+        'orderby'    => 'ID',
+        'order'      => 'ASC',
         'tax_query'  => [
             [
                 'taxonomy' => 'product_cat',
@@ -178,39 +185,61 @@ public function get_attribute_terms_with_count($attribute_slug, $category_id) {
             ],
         ],
         'meta_query' => $wc_meta_query,
-    ]);
+    ];
 
-    if (empty($product_ids)) {
-        set_transient($cache_key, [], 6 * HOUR_IN_SECONDS);
-        return [];
-    }
-
-    // Recuperar las relaciones producto-término en una sola operación.
-    $product_terms = wp_get_object_terms(
-        $product_ids,
-        $taxonomy,
-        ['fields' => 'all_with_object_id']
-    );
-
-    if (is_wp_error($product_terms)) {
-        return [];
-    }
-
-    // Contar cada relación una sola vez por término y producto.
     $counts = [];
-    $counted_relationships = [];
 
-    foreach ($product_terms as $product_term) {
-        $term_id   = (int) $product_term->term_id;
-        $object_id = (int) $product_term->object_id;
+    do {
+        $product_result = wc_get_products($product_query_args);
 
-        if (isset($counted_relationships[$term_id][$object_id])) {
-            continue;
+        if (
+            is_wp_error($product_result)
+            || !is_object($product_result)
+            || !isset($product_result->products)
+            || !is_array($product_result->products)
+        ) {
+            return [];
         }
 
-        $counted_relationships[$term_id][$object_id] = true;
-        $counts[$term_id] = ($counts[$term_id] ?? 0) + 1;
-    }
+        $product_ids = array_values(array_filter(array_map('intval', $product_result->products)));
+
+        if (empty($product_ids)) {
+            break;
+        }
+
+        // Fetch relationships for this batch only.
+        $product_terms = wp_get_object_terms(
+            $product_ids,
+            $taxonomy,
+            ['fields' => 'all_with_object_id']
+        );
+
+        if (is_wp_error($product_terms)) {
+            return [];
+        }
+
+        // De-duplicate relationships within the current bounded batch.
+        $batch_relationships = [];
+
+        foreach ($product_terms as $product_term) {
+            if (!isset($product_term->term_id, $product_term->object_id)) {
+                continue;
+            }
+
+            $term_id   = (int) $product_term->term_id;
+            $object_id = (int) $product_term->object_id;
+
+            if (isset($batch_relationships[$term_id][$object_id])) {
+                continue;
+            }
+
+            $batch_relationships[$term_id][$object_id] = true;
+            $counts[$term_id] = ($counts[$term_id] ?? 0) + 1;
+        }
+
+        $max_num_pages = max(1, (int) ($product_result->max_num_pages ?? 1));
+        $product_query_args['page']++;
+    } while ($product_query_args['page'] <= $max_num_pages);
 
     $results = [];
 
