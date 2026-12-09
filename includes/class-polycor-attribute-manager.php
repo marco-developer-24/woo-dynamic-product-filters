@@ -11,6 +11,88 @@ if (!defined('ABSPATH')) {
 }
 
 class PolyCor_Attribute_Manager {
+
+    /**
+     * Prevent duplicate hook registration when multiple managers are created.
+     *
+     * @var bool
+     */
+    private static $cache_hooks_registered = false;
+
+    /**
+     * Register cache invalidation hooks once per request.
+     */
+    public function __construct() {
+
+        if (self::$cache_hooks_registered) {
+            return;
+        }
+
+        self::$cache_hooks_registered = true;
+
+        add_action('save_post_product', [$this, 'invalidate_attribute_count_cache']);
+        add_action('deleted_post', [$this, 'invalidate_attribute_count_cache_for_deleted_post'], 10, 2);
+        add_action('woocommerce_product_set_stock_status', [$this, 'invalidate_attribute_count_cache']);
+        add_action('set_object_terms', [$this, 'maybe_invalidate_attribute_count_cache'], 10, 6);
+        add_action('created_term', [$this, 'maybe_invalidate_attribute_count_for_term'], 10, 3);
+        add_action('edited_term', [$this, 'maybe_invalidate_attribute_count_for_term'], 10, 3);
+        add_action('delete_term', [$this, 'maybe_invalidate_attribute_count_for_term'], 10, 5);
+    }
+
+    /**
+     * Change the cache namespace so old category/attribute counts are ignored.
+     */
+    public function invalidate_attribute_count_cache() {
+        if (!function_exists('wp_generate_uuid4')) {
+            return;
+        }
+
+        update_option('polycor_attr_count_cache_version', wp_generate_uuid4(), false);
+    }
+
+    /**
+     * Invalidate cached counts when a product is deleted.
+     *
+     * @param int      $post_id Deleted post ID.
+     * @param WP_Post  $post    Deleted post object.
+     */
+    public function invalidate_attribute_count_cache_for_deleted_post($post_id, $post = null) {
+        if ($post && isset($post->post_type) && $post->post_type === 'product') {
+            $this->invalidate_attribute_count_cache();
+        }
+    }
+
+    /**
+     * Invalidate counts when product category or attribute relationships change.
+     *
+     * @param int    $object_id Product ID.
+     * @param array  $terms     Assigned terms.
+     * @param array  $tt_ids    Term taxonomy IDs.
+     * @param string $taxonomy  Changed taxonomy.
+     */
+    public function maybe_invalidate_attribute_count_cache($object_id, $terms, $tt_ids, $taxonomy) {
+        if (
+            get_post_type($object_id) !== 'product'
+            || ($taxonomy !== 'product_cat' && strpos($taxonomy, 'pa_') !== 0)
+        ) {
+            return;
+        }
+
+        $this->invalidate_attribute_count_cache();
+    }
+
+    /**
+     * Invalidate counts when product categories or product attributes change.
+     *
+     * @param int    $term_id  Term ID.
+     * @param int    $tt_id    Term taxonomy ID.
+     * @param string $taxonomy Taxonomy name.
+     */
+    public function maybe_invalidate_attribute_count_for_term($term_id, $tt_id, $taxonomy) {
+        if ($taxonomy === 'product_cat' || strpos($taxonomy, 'pa_') === 0) {
+            $this->invalidate_attribute_count_cache();
+        }
+    }
     
     /**
      * Obtener todos los atributos de WooCommerce
@@ -141,10 +223,14 @@ public function get_attribute_terms_with_count($attribute_slug, $category_id) {
         return [];
     }
 
-    // ---------------------------------------------------------
-    // CACHE KEY → único por categoría + atributo
-    // ---------------------------------------------------------
-    $cache_key = "polycor_attr_{$attribute_slug}_cat_{$category_id}";
+    // Namespace cached results by a version changed on product/term mutations.
+    $cache_version = get_option('polycor_attr_count_cache_version', '1');
+    $cache_key = sprintf(
+        'polycor_attr_%s_cat_%d_%s',
+        sanitize_title($attribute_slug),
+        absint($category_id),
+        sanitize_key($cache_version)
+    );
     $cached = get_transient($cache_key);
 
     if ($cached !== false) {
