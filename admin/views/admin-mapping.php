@@ -34,11 +34,11 @@ if ($notices) {
     <hr class="wp-header-end">
     
     <!-- Tabs de navegación -->
-    <h2 class="nav-tab-wrapper">
+    <nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e('Secciones de Dynamic Filters', 'polycor-filters'); ?>">
         <a href="#tab-mappings" class="nav-tab nav-tab-active"><?php _e('Mapeos Actuales', 'polycor-filters'); ?></a>
         <a href="#tab-new-mapping" class="nav-tab"><?php _e('Nuevo Mapeo', 'polycor-filters'); ?></a>
         <a href="#tab-shortcode" class="nav-tab"><?php _e('Uso del Shortcode', 'polycor-filters'); ?></a>
-    </h2>
+    </nav>
     
     <!-- Tab: Mapeos Actuales -->
     <div id="tab-mappings" class="polycor-tab-content">
@@ -111,7 +111,7 @@ if ($notices) {
     </div>
     
     <!-- Tab: Nueva configuración -->
-    <div id="tab-new-mapping" class="polycor-tab-content" style="display:none;">
+    <div id="tab-new-mapping" class="polycor-tab-content">
         <div class="polycor-admin-section">
             <h2><?php esc_html_e('Configurar una categoría', 'polycor-filters'); ?></h2>
             <?php

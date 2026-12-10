@@ -400,25 +400,92 @@
 
         
         setupTabs: function() {
-            $('.nav-tab').on('click', function(e) {
-                e.preventDefault();
-                
-                const target = $(this).attr('href');
-                
-                // Actualizar tabs activos
-                $('.nav-tab').removeClass('nav-tab-active');
-                $(this).addClass('nav-tab-active');
-                
-                // Mostrar/ocultar contenido
-                $('.polycor-tab-content').hide();
-                $(target).show();
-            });
-            
-            // Activar tab desde hash de URL
-            if (window.location.hash) {
-                const hash = window.location.hash;
-                $('.nav-tab[href="' + hash + '"]').trigger('click');
+            const $wrapper = $('.polycor-admin-wrap');
+            const $tabNav = $wrapper.find('.nav-tab-wrapper');
+            const $tabs = $tabNav.find('.nav-tab');
+            const $panels = $wrapper.find('.polycor-tab-content');
+
+            if (!$tabNav.length || !$tabs.length || !$panels.length) {
+                return;
             }
+
+            // Enhance the navigation only after confirming that every tab has a panel.
+            const validTabs = $tabs.filter(function() {
+                const target = $(this).attr('href');
+                return target && target.charAt(0) === '#' && $wrapper.find(target).length === 1;
+            });
+
+            if (validTabs.length !== $tabs.length) {
+                return;
+            }
+
+            $tabNav.attr('role', 'tablist');
+            $tabs.each(function(index) {
+                const $tab = $(this);
+                const panelId = $tab.attr('href').substring(1);
+
+                $tab.attr({
+                    id: 'polycor-tab-' + panelId,
+                    role: 'tab',
+                    'aria-controls': panelId,
+                    'aria-selected': 'false',
+                    tabindex: '-1'
+                });
+
+                $wrapper.find('#' + panelId).attr({
+                    role: 'tabpanel',
+                    'aria-labelledby': 'polycor-tab-' + panelId,
+                    tabindex: '0'
+                });
+            });
+
+            const activateTab = function($tab, moveFocus) {
+                const panelId = $tab.attr('aria-controls');
+
+                $tabs.removeClass('nav-tab-active')
+                    .attr({ 'aria-selected': 'false', tabindex: '-1' });
+                $tab.addClass('nav-tab-active')
+                    .attr({ 'aria-selected': 'true', tabindex: '0' });
+
+                $panels.prop('hidden', true);
+                $wrapper.find('#' + panelId).prop('hidden', false);
+
+                if (moveFocus) {
+                    $tab.trigger('focus');
+                }
+            };
+
+            $tabs.on('click', function(event) {
+                event.preventDefault();
+                activateTab($(this), false);
+            });
+
+            $tabs.on('keydown', function(event) {
+                const currentIndex = $tabs.index(this);
+                let nextIndex = currentIndex;
+
+                if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+                    nextIndex = (currentIndex + 1) % $tabs.length;
+                } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+                    nextIndex = (currentIndex - 1 + $tabs.length) % $tabs.length;
+                } else if (event.key === 'Home') {
+                    nextIndex = 0;
+                } else if (event.key === 'End') {
+                    nextIndex = $tabs.length - 1;
+                } else {
+                    return;
+                }
+
+                event.preventDefault();
+                activateTab($tabs.eq(nextIndex), true);
+            });
+
+            const requestedHash = window.location.hash;
+            const $initialTab = requestedHash
+                ? $tabs.filter(function() { return $(this).attr('href') === requestedHash; }).first()
+                : $tabs.filter('.nav-tab-active').first();
+
+            activateTab($initialTab.length ? $initialTab : $tabs.first(), false);
         },
         
         /* ============================================================
