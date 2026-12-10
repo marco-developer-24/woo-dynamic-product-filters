@@ -272,13 +272,23 @@ class PolyCor_Admin_Page {
         check_ajax_referer('polycor_admin_action', 'nonce');
         if (!current_user_can('manage_woocommerce')) wp_send_json_error(['message'=>'Sin permisos']);
 
-        $order = isset($_POST['order']) ? $_POST['order'] : [];
-        if (!$order) wp_send_json_error(['message'=>'Datos vacíos']);
+        $category_id = isset($_POST['category_id']) ? absint($_POST['category_id']) : 0;
+        $order = isset($_POST['order']) && is_array($_POST['order']) ? wp_unslash($_POST['order']) : [];
+
+        if (!$category_id || empty($order)) {
+            wp_send_json_error(['message' => 'Categoría u orden inválido']);
+        }
 
         $clean = [];
-        foreach ($order as $id => $n) $clean[absint($id)] = absint($n);
+        foreach ($order as $id => $position) {
+            if (!is_scalar($id) || !is_scalar($position) || !ctype_digit((string) $id) || !ctype_digit((string) $position)) {
+                wp_send_json_error(['message' => 'El orden contiene datos inválidos']);
+            }
 
-        $result = $this->category_mapper->update_attribute_order($clean);
+            $clean[(int) $id] = (int) $position;
+        }
+
+        $result = $this->category_mapper->update_attribute_order($clean, $category_id);
 
         $result ? wp_send_json_success(['message'=>'Orden actualizado'])
                 : wp_send_json_error(['message'=>'Error al actualizar']);

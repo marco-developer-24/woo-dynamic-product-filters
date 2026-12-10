@@ -300,23 +300,92 @@ class PolyCor_DB {
      * @param array $order_data Array de ['id' => orden]
      * @return bool
      */
-    public function update_display_order($order_data) {
-        $success = true;
-        
+    public function update_display_order($order_data, $category_id) {
+        $category_id = absint($category_id);
+
+        if (!$category_id || !is_array($order_data) || empty($order_data)) {
+            return false;
+        }
+
+        // Normalize and reject invalid or duplicate mapping IDs before writing.
+        $normalized = [];
         foreach ($order_data as $id => $order) {
+            $mapping_id = absint($id);
+            if (!$mapping_id || isset($normalized[$mapping_id])) {
+                return false;
+            }
+
+            $normalized[$mapping_id] = absint($order);
+        }
+
+        // Display positions must be a unique, contiguous sequence starting at zero.
+        $positions = array_values($normalized);
+        sort($positions, SORT_NUMERIC);
+        if ($positions !== range(0, count($positions) - 1)) {
+            return false;
+        }
+
+        // Do not report a successful reorder if the table cannot roll back partial writes.
+        $table_status = $this->wpdb->get_row(
+            $this->wpdb->prepare(
+                "SHOW TABLE STATUS WHERE Name = %s",
+                $this->table_name
+            ),
+            ARRAY_A
+        );
+
+        if (
+            !is_array($table_status) ||
+            empty($table_status['Engine']) ||
+            strtolower($table_status['Engine']) !== 'innodb'
+        ) {
+            return false;
+        }
+
+        // The submitted IDs must represent this category's complete current mapping set.
+        $current_ids = $this->wpdb->get_col(
+            $this->wpdb->prepare(
+                "SELECT id FROM {$this->table_name} WHERE category_id = %d",
+                $category_id
+            )
+        );
+
+        if (!is_array($current_ids)) {
+            return false;
+        }
+
+        $current_ids = array_map('absint', $current_ids);
+        $submitted_ids = array_keys($normalized);
+        sort($current_ids, SORT_NUMERIC);
+        sort($submitted_ids, SORT_NUMERIC);
+
+        if ($current_ids !== $submitted_ids) {
+            return false;
+        }
+
+        if ($this->wpdb->query('START TRANSACTION') === false) {
+            return false;
+        }
+
+        foreach ($normalized as $mapping_id => $display_order) {
             $result = $this->wpdb->update(
                 $this->table_name,
-                array('display_order' => absint($order)),
-                array('id' => absint($id)),
+                array('display_order' => $display_order),
+                array('id' => $mapping_id, 'category_id' => $category_id),
                 array('%d'),
-                array('%d')
+                array('%d', '%d')
             );
-            
+
             if ($result === false) {
-                $success = false;
+                $this->wpdb->query('ROLLBACK');
+                return false;
             }
         }
-        
-        return $success;
-    }
-}
+
+        if ($this->wpdb->query('COMMIT') === false) {
+            $this->wpdb->query('ROLLBACK');
+            return false;
+        }
+
+        return true;
+    }}

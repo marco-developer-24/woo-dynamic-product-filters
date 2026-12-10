@@ -124,8 +124,8 @@ class PolyCor_Category_Mapper {
     /**
      * Actualizar orden
      */
-    public function update_attribute_order($order_data) {
-        return $this->db->update_display_order($order_data);
+    public function update_attribute_order($order_data, $category_id) {
+        return $this->db->update_display_order($order_data, $category_id);
     }
 
     /**
