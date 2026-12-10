@@ -53,6 +53,9 @@ jobs:
       - name: Run active filter selection tests
         run: php tests/test-active-filter-selections.php
 
+      - name: Run AJAX filter input tests
+        run: php tests/test-ajax-filter-input.php
+
       - name: Run batched attribute count tests
         run: php tests/test-attribute-count-batching.php
 

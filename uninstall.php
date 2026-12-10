@@ -30,6 +30,7 @@ function polycor_uninstall_database() {
 function polycor_uninstall_options() {
     delete_option('polycor_version');
     delete_option('polycor_settings');
+    delete_option('polycor_attr_count_cache_version');
     
     // Eliminar transients
     delete_transient('polycor_admin_notices');
