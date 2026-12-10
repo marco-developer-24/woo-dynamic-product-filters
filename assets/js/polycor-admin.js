@@ -654,13 +654,19 @@
             const $list  = $row.find('.polycor-attribute-list');
             const count  = $list.find('li').length;
             const $badge = $row.find('.polycor-count-badge');
-            
+
             $badge.text(count);
-            
-            // Si no quedan atributos, eliminar la fila
+
+            // Remove a category row when its last mapped attribute is deleted.
             if (count === 0) {
                 $row.fadeOut(300, function() {
                     $(this).remove();
+
+                    const $table = $('.polycor-admin-section .wp-list-table');
+                    if ($table.length && $table.find('tbody tr').length === 0) {
+                        $table.prop('hidden', true);
+                        $('.polycor-empty-mappings').prop('hidden', false);
+                    }
                 });
             }
         },

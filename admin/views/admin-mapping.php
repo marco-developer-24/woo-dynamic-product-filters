@@ -106,6 +106,9 @@ if ($notices) {
                         <?php endforeach; ?>
                     </tbody>
                 </table>
+                <div class="notice notice-info inline polycor-empty-mappings" role="status" hidden>
+                    <p><?php _e('No hay mapeos configurados aún. Crea uno en la pestaña "Nuevo Mapeo".', 'polycor-filters'); ?></p>
+                </div>
             <?php endif; ?>
         </div>
     </div>

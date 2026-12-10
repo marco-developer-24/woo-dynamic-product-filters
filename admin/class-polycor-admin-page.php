@@ -237,16 +237,21 @@ class PolyCor_Admin_Page {
 
         if (!$category_id) {
             $this->add_admin_notice('error', __('ID de categoría inválido', 'polycor-filters'));
-            return;
+            wp_safe_redirect(admin_url('admin.php?page=polycor-filters'));
+            exit;
         }
 
         $result = $this->category_mapper->get_db()->delete_mappings_by_category($category_id);
 
         if ($result) {
-            $this->add_admin_notice('success', __('Mapeo eliminado correctamente', 'polycor-filters'));
+            $this->add_admin_notice('success', __('Se eliminaron los mapeos de la categoría.', 'polycor-filters'));
         } else {
-            $this->add_admin_notice('error', __('Error al eliminar el mapeo', 'polycor-filters'));
+            $this->add_admin_notice('error', __('No se pudieron eliminar los mapeos de la categoría.', 'polycor-filters'));
         }
+
+        // Post/Redirect/Get prevents accidental resubmission when the page is refreshed.
+        wp_safe_redirect(admin_url('admin.php?page=polycor-filters'));
+        exit;
     }
 
     private function add_admin_notice($type, $message) {
