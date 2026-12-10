@@ -493,49 +493,96 @@
          * ============================================================ */
         setupSortable: function() {
             const self = this;
-            
-            $('.polycor-attribute-list').sortable({
-                handle: '.polycor-drag-handle',
-                placeholder: 'polycor-sortable-placeholder',
-                cursor: 'move',
-                opacity: 0.8,
-                update: function() {
-                    const categoryId = $(this).data('category');
-                    const orderData  = {};
-                    
-                    $(this).find('li').each(function(index) {
-                        const mappingId = $(this).data('id');
-                        orderData[mappingId] = index;
-                    });
-                    
-                    self.updateOrder(categoryId, orderData);
+
+            $('.polycor-attribute-list').each(function() {
+                const $list = $(this);
+                let persistedOrder = [];
+
+                $list.sortable({
+                    handle: '.polycor-drag-handle',
+                    placeholder: 'polycor-sortable-placeholder',
+                    cursor: 'move',
+                    opacity: 0.8,
+                    start: function() {
+                        persistedOrder = self.getAttributeOrder($list);
+                    },
+                    update: function() {
+                        const categoryId = $list.data('category');
+                        const orderData = {};
+
+                        $list.find('li').each(function(index) {
+                            orderData[$(this).data('id')] = index;
+                        });
+
+                        // Prevent another drag while this order is being persisted.
+                        $list.sortable('option', 'disabled', true);
+                        self.updateOrder(categoryId, orderData, $list, persistedOrder);
+                    }
+                });
+            });
+        },
+
+        /**
+         * Obtener el orden actual de los IDs de mapeo.
+         */
+        getAttributeOrder: function($list) {
+            return $list.find('li').map(function() {
+                return String($(this).data('id'));
+            }).get();
+        },
+
+        /**
+         * Restaurar el orden del DOM al último orden confirmado por el servidor.
+         */
+        restoreAttributeOrder: function($list, order) {
+            order.forEach(function(mappingId) {
+                const $item = $list.children('li').filter(function() {
+                    return String($(this).data('id')) === mappingId;
+                }).first();
+
+                if ($item.length) {
+                    $list.append($item);
                 }
             });
         },
-        
-        updateOrder: function(categoryId, orderData) {
+
+        updateOrder: function(categoryId, orderData, $list, previousOrder) {
+            const finish = function() {
+                $list.sortable('option', 'disabled', false);
+            };
+
+            const rollback = function(message) {
+                PolycorAdmin.restoreAttributeOrder($list, previousOrder);
+                finish();
+                PolycorAdmin.showNotice('error', message);
+            };
+
             $.ajax({
-                url:  polycorAdminData.ajaxUrl,
+                url: polycorAdminData.ajaxUrl,
                 type: 'POST',
                 data: {
-                    action:      'polycor_update_order',
-                    nonce:       polycorAdminData.nonce,
+                    action: 'polycor_update_order',
+                    nonce: polycorAdminData.nonce,
                     category_id: categoryId,
-                    order:       orderData
+                    order: orderData
                 },
                 success: function(response) {
                     if (response && response.success) {
                         PolycorAdmin.showNotice('success', response.data.message || 'Orden actualizado');
                     } else {
-                        PolycorAdmin.showNotice('error', (response && response.data && response.data.message) || 'Error al actualizar el orden');
+                        rollback((response && response.data && response.data.message) || 'No se pudo guardar el orden. Se restauró el orden anterior.');
                     }
                 },
                 error: function() {
-                    PolycorAdmin.showNotice('error', 'Error al actualizar el orden');
+                    rollback('No se pudo conectar con el servidor. Se restauró el orden anterior.');
+                },
+                complete: function() {
+                    // A successful request also unlocks the list.
+                    finish();
                 }
             });
         },
-        
+
         /**
          * Hacer que la lista de atributos seleccionados sea ordenable
          */
