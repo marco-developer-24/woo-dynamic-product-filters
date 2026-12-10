@@ -122,7 +122,7 @@ if ($notices) {
         </div>
     </div>
 
-    <div id="tab-shortcode" class="polycor-tab-content" style="display:none;">
+    <div id="tab-shortcode" class="polycor-tab-content">
         <div class="polycor-admin-section">
             <h2><?php esc_html_e('Cómo mostrar los filtros en tu tienda', 'polycor-filters'); ?></h2>
             <p class="description"><?php esc_html_e('Cada código cumple una función distinta. Elegí el que corresponda al lugar donde querés mostrar el contenido.', 'polycor-filters'); ?></p>
