@@ -55,7 +55,7 @@ if ($notices) {
                         <tr>
                             <th><?php _e('Categoría', 'polycor-filters'); ?></th>
                             <th><?php _e('Atributos Asignados', 'polycor-filters'); ?></th>
-                            <th><?php _e('Cantidad', 'polycor-filters'); ?></th>
+                            <th><?php _e('Atributos', 'polycor-filters'); ?></th>
                             <th><?php _e('Acciones', 'polycor-filters'); ?></th>
                         </tr>
                     </thead>
