@@ -268,7 +268,8 @@ public function get_attribute_terms_with_count($attribute_slug, $category_id) {
                 [
                     'taxonomy' => 'product_cat',
                     'field'    => 'term_id',
-                    'terms'    => [$category_id],
+                    'terms'           => [$category_id],
+                    'include_children' => true,
                 ],
             ]
         ),
