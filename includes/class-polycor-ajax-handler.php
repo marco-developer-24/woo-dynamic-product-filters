@@ -50,7 +50,7 @@ class PolyCor_Ajax_Handler {
         
         // Obtener y sanitizar parámetros
         $category_id = isset($_POST['category_id']) ? absint($_POST['category_id']) : 0;
-        $filters = isset($_POST['filters']) ? $this->sanitize_filters($_POST['filters']) : array();
+        $filters = isset($_POST['filters']) ? $this->sanitize_filters($_POST['filters'], $category_id) : array();
         $paged = isset($_POST['paged']) ? absint($_POST['paged']) : 1;
         
         if (!$category_id) {
@@ -197,23 +197,66 @@ class PolyCor_Ajax_Handler {
      * @param array $filters Filtros sin sanitizar
      * @return array Filtros sanitizados
      */
-    private function sanitize_filters($filters) {
-        if (!is_array($filters)) {
+    private function sanitize_filters($filters, $category_id) {
+        if (!is_array($filters) || !$category_id) {
             return array();
         }
-        
+
+        $allowed_attributes = array_map(
+            'sanitize_title',
+            (array) $this->category_mapper->get_allowed_attribute_slugs($category_id)
+        );
+
+        if (empty($allowed_attributes)) {
+            return array();
+        }
+
         $sanitized = array();
-        
+
         foreach ($filters as $key => $value) {
-            $clean_key = sanitize_text_field($key);
-            
+            if (!is_string($key)) {
+                continue;
+            }
+
+            $clean_key = sanitize_title(wp_unslash($key));
+
+            // The public AJAX endpoint must not expose unmapped product attributes.
+            if ($clean_key === '' || !in_array($clean_key, $allowed_attributes, true)) {
+                continue;
+            }
+
             if (is_array($value)) {
-                $sanitized[$clean_key] = array_map('sanitize_text_field', $value);
-            } else {
-                $sanitized[$clean_key] = sanitize_text_field($value);
+                $clean_values = array();
+
+                foreach ($value as $item) {
+                    // Ignore nested arrays/objects instead of passing them to text sanitizers.
+                    if (!is_scalar($item)) {
+                        continue;
+                    }
+
+                    $clean_value = sanitize_text_field((string) wp_unslash($item));
+                    if ($clean_value !== '') {
+                        $clean_values[] = $clean_value;
+                    }
+                }
+
+                if (!empty($clean_values)) {
+                    $sanitized[$clean_key] = array_values(array_unique($clean_values));
+                }
+
+                continue;
+            }
+
+            if (!is_scalar($value)) {
+                continue;
+            }
+
+            $clean_value = sanitize_text_field((string) wp_unslash($value));
+            if ($clean_value !== '') {
+                $sanitized[$clean_key] = $clean_value;
             }
         }
-        
+
         return $sanitized;
     }
 }
