@@ -19,6 +19,15 @@ $GLOBALS['polycor_test_fail_term_query'] = false;
 function add_action($hook, $callback, $priority = 10, $accepted_args = 1) {
     // Hook registration is covered independently by the cache invalidation suite.
 }
+function get_option($name, $default = false) {
+    return $default;
+}
+function sanitize_key($value) {
+    return preg_replace('/[^a-z0-9_\\-]/', '', strtolower((string) $value));
+}
+function absint($value) {
+    return abs((int) $value);
+}
 function sanitize_title($value) {
     return strtolower(trim((string) $value));
 }
@@ -151,20 +160,20 @@ assert_same([3, 2], array_map(static function ($term) { return $term->count; }, 
 $GLOBALS['polycor_test_product_pages'] = [];
 $empty_terms = $manager->get_attribute_terms_with_count('color', 43);
 assert_same([], $empty_terms, 'returns an empty result when the category has no matching products');
-assert_same([], get_transient('polycor_attr_color_cat_43'), 'caches a valid empty result');
+assert_same([], get_transient('polycor_attr_color_cat_43_1'), 'caches a valid empty result');
 
 // Query failures must not be cached as if they were a valid empty catalog.
 $GLOBALS['polycor_test_fail_product_query'] = true;
 $product_error_result = $manager->get_attribute_terms_with_count('color', 44);
 assert_same([], $product_error_result, 'returns safely when WooCommerce product pagination fails');
-assert_same(false, get_transient('polycor_attr_color_cat_44'), 'does not cache a failed WooCommerce product query');
+assert_same(false, get_transient('polycor_attr_color_cat_44_1'), 'does not cache a failed WooCommerce product query');
 $GLOBALS['polycor_test_fail_product_query'] = false;
 
 $GLOBALS['polycor_test_product_pages'] = [1 => [301]];
 $GLOBALS['polycor_test_fail_term_query'] = true;
 $term_error_result = $manager->get_attribute_terms_with_count('color', 45);
 assert_same([], $term_error_result, 'returns safely when term relationship retrieval fails');
-assert_same(false, get_transient('polycor_attr_color_cat_45'), 'does not cache a failed term relationship query');
+assert_same(false, get_transient('polycor_attr_color_cat_45_1'), 'does not cache a failed term relationship query');
 
 
 echo "\nAll batched attribute count tests passed.\n";
