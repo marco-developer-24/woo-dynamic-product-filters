@@ -616,7 +616,8 @@
                 const $button   = $(this);
                 const mappingId = $button.data('id');
                 const $listItem = $button.closest('li');
-                
+                const $row      = $listItem.closest('tr');
+
                 $button.prop('disabled', true);
                 
                 $.ajax({
@@ -631,7 +632,7 @@
                         if (response && response.success) {
                             $listItem.fadeOut(300, function() {
                                 $(this).remove();
-                                self.updateCategoryCount($listItem.closest('tr'));
+                                self.updateCategoryCount($row);
                             });
                             self.showNotice('success', response.data.message || 'Eliminado correctamente');
                         } else {
