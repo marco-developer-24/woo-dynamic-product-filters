@@ -58,6 +58,17 @@ function WC() {
                     ['key' => '_stock_status', 'value' => 'instock'],
                 ];
             }
+            public function get_tax_query() {
+                return [
+                    'relation' => 'AND',
+                    [
+                        'taxonomy' => 'product_visibility',
+                        'field' => 'term_taxonomy_id',
+                        'terms' => [99],
+                        'operator' => 'NOT IN',
+                    ],
+                ];
+            }
         },
     ];
 }
@@ -144,11 +155,13 @@ assert_same('ids', $GLOBALS['polycor_test_product_queries'][0]['return'], 'reque
 assert_same('ID', $GLOBALS['polycor_test_product_queries'][0]['orderby'], 'uses stable ID ordering between pages');
 assert_same('ASC', $GLOBALS['polycor_test_product_queries'][0]['order'], 'uses ascending ID ordering');
 assert_same('publish', $GLOBALS['polycor_test_product_queries'][0]['status'], 'preserves the published-product constraint');
-assert_same(42, $GLOBALS['polycor_test_product_queries'][0]['tax_query'][0]['terms'][0], 'preserves the category constraint');
+assert_same('product_visibility', $GLOBALS['polycor_test_product_queries'][0]['tax_query'][0]['taxonomy'], 'preserves WooCommerce catalog visibility constraints');
+assert_same(99, $GLOBALS['polycor_test_product_queries'][0]['tax_query'][0]['terms'][0], 'excludes products hidden from the catalog');
+assert_same(42, $GLOBALS['polycor_test_product_queries'][0]['tax_query'][1]['terms'][0], 'preserves the category constraint');
 assert_same(
     WC()->query->get_meta_query(),
     $GLOBALS['polycor_test_product_queries'][0]['meta_query'],
-    'preserves WooCommerce stock and visibility meta constraints'
+    'preserves WooCommerce stock meta constraints'
 );
 
 // A second call must use the transient without issuing more product queries.

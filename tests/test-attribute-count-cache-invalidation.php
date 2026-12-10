@@ -50,6 +50,9 @@ function WC() {
             public function get_meta_query() {
                 return [];
             }
+            public function get_tax_query() {
+                return ['relation' => 'AND'];
+            }
         },
     ];
 }
@@ -109,17 +112,21 @@ $manager->maybe_invalidate_attribute_count_cache(100, [], [], 'product_cat');
 assert_same('version-2', get_option('polycor_attr_count_cache_version'), 'invalidates after product category relationships change');
 $manager->maybe_invalidate_attribute_count_cache(100, [], [], 'pa_color');
 assert_same('version-3', get_option('polycor_attr_count_cache_version'), 'invalidates after product attribute relationships change');
+$manager->maybe_invalidate_attribute_count_cache(100, [], [], 'product_visibility');
+assert_same('version-4', get_option('polycor_attr_count_cache_version'), 'invalidates after catalog visibility changes');
 
 // Product category and attribute term edits also invalidate counts.
 $manager->maybe_invalidate_attribute_count_for_term(10, 10, 'product_cat');
-assert_same('version-4', get_option('polycor_attr_count_cache_version'), 'invalidates after a product category term changes');
+assert_same('version-5', get_option('polycor_attr_count_cache_version'), 'invalidates after a product category term changes');
 $manager->maybe_invalidate_attribute_count_for_term(11, 11, 'pa_color');
-assert_same('version-5', get_option('polycor_attr_count_cache_version'), 'invalidates after an attribute term changes');
+assert_same('version-6', get_option('polycor_attr_count_cache_version'), 'invalidates after an attribute term changes');
+$manager->maybe_invalidate_attribute_count_for_term(12, 12, 'product_visibility');
+assert_same('version-7', get_option('polycor_attr_count_cache_version'), 'invalidates after catalog visibility terms change');
 
 // Deleted products only invalidate when the deleted object was a product.
 $manager->invalidate_attribute_count_cache_for_deleted_post(100, (object) ['post_type' => 'product']);
-assert_same('version-6', get_option('polycor_attr_count_cache_version'), 'invalidates after a product is deleted');
+assert_same('version-8', get_option('polycor_attr_count_cache_version'), 'invalidates after a product is deleted');
 $manager->invalidate_attribute_count_cache_for_deleted_post(99, (object) ['post_type' => 'page']);
-assert_same('version-6', get_option('polycor_attr_count_cache_version'), 'does not invalidate after a page is deleted');
+assert_same('version-8', get_option('polycor_attr_count_cache_version'), 'does not invalidate after a page is deleted');
 
 echo "\nAll cache invalidation tests passed.\n";

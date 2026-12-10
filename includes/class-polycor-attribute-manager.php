@@ -73,7 +73,7 @@ class PolyCor_Attribute_Manager {
     public function maybe_invalidate_attribute_count_cache($object_id, $terms, $tt_ids, $taxonomy) {
         if (
             get_post_type($object_id) !== 'product'
-            || ($taxonomy !== 'product_cat' && strpos($taxonomy, 'pa_') !== 0)
+            || ($taxonomy !== 'product_cat' && strpos($taxonomy, 'pa_') !== 0 && $taxonomy !== 'product_visibility')
         ) {
             return;
         }
@@ -89,7 +89,7 @@ class PolyCor_Attribute_Manager {
      * @param string $taxonomy Taxonomy name.
      */
     public function maybe_invalidate_attribute_count_for_term($term_id, $tt_id, $taxonomy) {
-        if ($taxonomy === 'product_cat' || strpos($taxonomy, 'pa_') === 0) {
+        if ($taxonomy === 'product_cat' || strpos($taxonomy, 'pa_') === 0 || $taxonomy === 'product_visibility') {
             $this->invalidate_attribute_count_cache();
         }
     }
@@ -247,7 +247,7 @@ public function get_attribute_terms_with_count($attribute_slug, $category_id) {
         return [];
     }
 
-    // meta_query estándar de WC: respeta configuración de stock y visibilidad de catálogo
+    // WooCommerce stores stock constraints in meta_query and catalog visibility in tax_query.
     $wc_meta_query = WC()->query->get_meta_query();
 
     // Process products in bounded batches instead of loading every product
@@ -262,13 +262,16 @@ public function get_attribute_terms_with_count($attribute_slug, $category_id) {
         // Use a deterministic order for repeatable pagination.
         'orderby'    => 'ID',
         'order'      => 'ASC',
-        'tax_query'  => [
+        'tax_query'  => array_merge(
+            WC()->query->get_tax_query(),
             [
-                'taxonomy' => 'product_cat',
-                'field'    => 'term_id',
-                'terms'    => [$category_id],
-            ],
-        ],
+                [
+                    'taxonomy' => 'product_cat',
+                    'field'    => 'term_id',
+                    'terms'    => [$category_id],
+                ],
+            ]
+        ),
         'meta_query' => $wc_meta_query,
     ];
 
