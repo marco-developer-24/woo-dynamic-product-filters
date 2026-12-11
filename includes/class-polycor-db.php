@@ -503,15 +503,22 @@ class PolyCor_DB {
             return false;
         }
 
-        // The submitted IDs must represent this category's complete current mapping set.
+        if ($this->wpdb->query('START TRANSACTION') === false) {
+            return false;
+        }
+
+        // Read and lock the complete category set inside the transaction.
+        // This prevents a concurrent insert/delete from invalidating the
+        // submitted order between validation and persistence.
         $current_ids = $this->wpdb->get_col(
             $this->wpdb->prepare(
-                "SELECT id FROM {$this->table_name} WHERE category_id = %d",
+                "SELECT id FROM {$this->table_name} WHERE category_id = %d ORDER BY id ASC FOR UPDATE",
                 $category_id
             )
         );
 
         if (!is_array($current_ids)) {
+            $this->wpdb->query('ROLLBACK');
             return false;
         }
 
@@ -521,10 +528,7 @@ class PolyCor_DB {
         sort($submitted_ids, SORT_NUMERIC);
 
         if ($current_ids !== $submitted_ids) {
-            return false;
-        }
-
-        if ($this->wpdb->query('START TRANSACTION') === false) {
+            $this->wpdb->query('ROLLBACK');
             return false;
         }
 

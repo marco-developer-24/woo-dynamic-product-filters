@@ -30,6 +30,7 @@ class Polycor_Test_WPDB {
     public $fail_commit = false;
     public $queries = [];
     public $updates = [];
+    public $lock_queries = [];
 
     public function prepare($query, ...$args) {
         foreach ($args as $value) {
@@ -44,6 +45,7 @@ class Polycor_Test_WPDB {
     }
 
     public function get_col($query) {
+        $this->lock_queries[] = $query;
         return $this->category_ids;
     }
 
@@ -70,11 +72,12 @@ $db = new PolyCor_DB();
 assert_same(true, $db->update_display_order([10 => 1, 11 => 0], 5), 'persists a complete category order');
 assert_same(['START TRANSACTION', 'COMMIT'], $wpdb->queries, 'commits successful reorders atomically');
 assert_same(2, count($wpdb->updates), 'updates each mapping in the submitted category');
+assert_same(true, strpos($wpdb->lock_queries[0], 'FOR UPDATE') !== false, 'locks the category mapping set while validating it');
 
 $wpdb->queries = [];
 $wpdb->updates = [];
 assert_same(false, $db->update_display_order([10 => 0, 99 => 1], 5), 'rejects mapping IDs outside the category mapping set');
-assert_same([], $wpdb->queries, 'rejects foreign mapping IDs before starting a transaction');
+assert_same(['START TRANSACTION', 'ROLLBACK'], $wpdb->queries, 'rolls back when the locked mapping set does not match the request');
 
 assert_same(false, $db->update_display_order([10 => 0], 5), 'rejects incomplete mapping sets');
 assert_same(false, $db->update_display_order([10 => 0, 11 => 0], 5), 'rejects duplicate display positions');
