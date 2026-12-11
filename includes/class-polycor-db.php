@@ -474,12 +474,71 @@ class PolyCor_DB {
             return false;
         }
 
-        // Preserve wpdb's affected-row count for accurate admin feedback.
-        return $this->wpdb->delete(
+        // Use the same category-scoped lock as full replacements so a
+        // delete cannot race with a replacement for this category.
+        $lock_name = 'polycor_map_' . md5($this->table_name . ':' . $category_id);
+        $lock_acquired = $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 5)
+        );
+
+        if ((string) $lock_acquired !== '1') {
+            return false;
+        }
+
+        $table_status = $this->wpdb->get_row(
+            $this->wpdb->prepare(
+                "SHOW TABLE STATUS WHERE Name = %s",
+                $this->table_name
+            ),
+            ARRAY_A
+        );
+
+        if (
+            !is_array($table_status) ||
+            empty($table_status['Engine']) ||
+            strtolower($table_status['Engine']) !== 'innodb'
+        ) {
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
+            return false;
+        }
+
+        if ($this->wpdb->query('START TRANSACTION') === false) {
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
+            return false;
+        }
+
+        $deleted = $this->wpdb->delete(
             $this->table_name,
             array('category_id' => $category_id),
             array('%d')
         );
+
+        if ($deleted === false) {
+            $this->wpdb->query('ROLLBACK');
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
+            return false;
+        }
+
+        if ($this->wpdb->query('COMMIT') === false) {
+            $this->wpdb->query('ROLLBACK');
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
+            return false;
+        }
+
+        $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+        );
+
+        // Preserve the affected-row count: 0 means no mappings existed.
+        return $deleted;
     }
     
     /**
