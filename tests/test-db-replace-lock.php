@@ -87,6 +87,7 @@ assert_same(1, count($wpdb->lock_calls), 'acquires one category-scoped advisory 
 assert_same(1, count($wpdb->release_calls), 'releases the advisory lock after commit');
 
 $wpdb->release_calls = [];
+$wpdb->queries = [];
 $wpdb->fail_insert = true;
 assert_same(false, $db->replace_mappings_for_category(12, $mappings), 'reports insertion failure');
 assert_same(['START TRANSACTION', 'ROLLBACK'], $wpdb->queries, 'rolls back failed replacement');
