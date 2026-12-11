@@ -238,6 +238,86 @@ class PolyCor_DB {
     }
     
     /**
+     * Insertar un atributo al final del orden de una categoría de forma atómica.
+     *
+     * El bloqueo de rango InnoDB serializa inserciones concurrentes para la
+     * misma categoría, incluso cuando todavía no existen mapeos.
+     *
+     * @param int    $category_id ID de categoría.
+     * @param int    $attribute_id ID de atributo.
+     * @param string $attribute_slug Slug del atributo.
+     * @return int|WP_Error|false ID insertado o error.
+     */
+    public function insert_mapping_at_next_order($category_id, $attribute_id, $attribute_slug) {
+        $category_id = absint($category_id);
+        $attribute_id = absint($attribute_id);
+        $attribute_slug = sanitize_title($attribute_slug);
+
+        if (!$category_id || !$attribute_id || $attribute_slug === '') {
+            return false;
+        }
+
+        $table_status = $this->wpdb->get_row(
+            $this->wpdb->prepare(
+                "SHOW TABLE STATUS WHERE Name = %s",
+                $this->table_name
+            ),
+            ARRAY_A
+        );
+
+        if (
+            !is_array($table_status) ||
+            empty($table_status['Engine']) ||
+            strtolower($table_status['Engine']) !== 'innodb'
+        ) {
+            return false;
+        }
+
+        if ($this->wpdb->query('START TRANSACTION') === false) {
+            return false;
+        }
+
+        // Lock the category's index range so concurrent appends cannot read
+        // the same maximum position. category_id has a supporting index.
+        $existing = $this->wpdb->get_results(
+            $this->wpdb->prepare(
+                "SELECT display_order FROM {$this->table_name} WHERE category_id = %d ORDER BY display_order ASC, id ASC FOR UPDATE",
+                $category_id
+            ),
+            ARRAY_A
+        );
+
+        if (!is_array($existing)) {
+            $this->wpdb->query('ROLLBACK');
+            return false;
+        }
+
+        $max_order = -1;
+        foreach ($existing as $mapping) {
+            $max_order = max($max_order, absint($mapping['display_order'] ?? 0));
+        }
+
+        $inserted = $this->insert_mapping(
+            $category_id,
+            $attribute_id,
+            $attribute_slug,
+            $max_order + 1
+        );
+
+        if ($inserted === false || is_wp_error($inserted)) {
+            $this->wpdb->query('ROLLBACK');
+            return $inserted;
+        }
+
+        if ($this->wpdb->query('COMMIT') === false) {
+            $this->wpdb->query('ROLLBACK');
+            return false;
+        }
+
+        return $inserted;
+    }
+
+    /**
      * Actualizar mapeo
      *
      * @param int $id ID del registro

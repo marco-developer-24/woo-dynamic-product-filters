@@ -130,20 +130,12 @@ class PolyCor_Category_Mapper {
             return false;
         }
 
-        $existing = $this->db->get_mappings_by_category($category_id, false);
-        $max_order = -1;
-
-        foreach ($existing as $mapping) {
-            $max_order = max($max_order, absint($mapping['display_order'] ?? 0));
-        }
-
-        // The unique database index is the final guard against concurrent duplicates.
-        // Do not perform a check-then-insert with mapping_exists().
-        return $this->db->insert_mapping(
+        // The database serializes the append operation and assigns the next
+        // position inside the same transaction as the insert.
+        return $this->db->insert_mapping_at_next_order(
             $category_id,
             absint($attribute->id),
-            $attribute_slug,
-            $max_order + 1
+            $attribute_slug
         );
     }
     /**
