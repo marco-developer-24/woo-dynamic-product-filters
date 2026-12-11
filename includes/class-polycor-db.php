@@ -77,6 +77,51 @@ class PolyCor_DB {
             return false;
         }
 
+        // Validate the complete replacement set before deleting existing rows.
+        $normalized_mappings = [];
+        $seen_attribute_ids = [];
+        $seen_slugs = [];
+        $seen_orders = [];
+
+        foreach ($mappings as $mapping) {
+            if (!is_array($mapping)) {
+                return false;
+            }
+
+            $attribute_id = absint($mapping['attribute_id'] ?? 0);
+            $attribute_slug = sanitize_title($mapping['attribute_slug'] ?? '');
+            $display_order = absint($mapping['display_order'] ?? 0);
+
+            if (!$attribute_id || $attribute_slug === '') {
+                return false;
+            }
+
+            if (
+                isset($seen_attribute_ids[$attribute_id]) ||
+                isset($seen_slugs[$attribute_slug]) ||
+                isset($seen_orders[$display_order])
+            ) {
+                return false;
+            }
+
+            $seen_attribute_ids[$attribute_id] = true;
+            $seen_slugs[$attribute_slug] = true;
+            $seen_orders[$display_order] = true;
+
+            $normalized_mappings[] = [
+                'attribute_id'   => $attribute_id,
+                'attribute_slug' => $attribute_slug,
+                'display_order'  => $display_order,
+            ];
+        }
+
+        // Display order must be contiguous and deterministic.
+        $positions = array_keys($seen_orders);
+        sort($positions, SORT_NUMERIC);
+        if (!empty($positions) && $positions !== range(0, count($positions) - 1)) {
+            return false;
+        }
+
         // No iniciar una operación destructiva si la tabla no admite transacciones.
         $table_status = $this->wpdb->get_row(
             $this->wpdb->prepare(
@@ -109,7 +154,7 @@ class PolyCor_DB {
             return false;
         }
 
-        foreach ($mappings as $mapping) {
+        foreach ($normalized_mappings as $mapping) {
             $result = $this->wpdb->insert(
                 $this->table_name,
                 array(
