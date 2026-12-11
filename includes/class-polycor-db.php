@@ -200,6 +200,9 @@ class PolyCor_DB {
      * @return int|false ID insertado o false en error
      */
     public function insert_mapping($category_id, $attribute_id, $attribute_slug, $display_order = 0) {
+        // Clear a previous query error so the result belongs to this insert.
+        $this->wpdb->last_error = '';
+
         $result = $this->wpdb->insert(
             $this->table_name,
             array(
@@ -211,8 +214,27 @@ class PolyCor_DB {
             ),
             array('%d', '%d', '%s', '%d', '%d')
         );
-        
-        return $result ? $this->wpdb->insert_id : false;
+
+        if ($result !== false) {
+            return absint($this->wpdb->insert_id);
+        }
+
+        // Keep database diagnostics internal; expose a stable, actionable code.
+        $last_error = (string) $this->wpdb->last_error;
+        if (
+            stripos($last_error, 'duplicate entry') !== false &&
+            stripos($last_error, 'unique_cat_attr') !== false
+        ) {
+            return new WP_Error(
+                'duplicate_category_attribute',
+                __('Este atributo ya está asignado a la categoría.', 'polycor-filters')
+            );
+        }
+
+        return new WP_Error(
+            'mapping_insert_failed',
+            __('No se pudo guardar el atributo por un error de base de datos.', 'polycor-filters')
+        );
     }
     
     /**
