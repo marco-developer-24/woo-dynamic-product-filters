@@ -59,35 +59,51 @@ class PolyCor_Category_Mapper {
             return false;
         }
 
-        $mappings = [];
-        $slugs = array_unique(array_map('sanitize_title', $attributes));
-        $order = 0;
+        // Reject stale or forged category IDs before preparing a replacement.
+        if (!$this->get_category_info($category_id)) {
+            return false;
+        }
 
-        foreach ($slugs as $slug) {
+        $mappings = [];
+        $normalized_slugs = [];
+
+        foreach ($attributes as $attribute_value) {
+            if (!is_scalar($attribute_value)) {
+                return false;
+            }
+
+            $slug = sanitize_title((string) $attribute_value);
             if ($slug === '') {
                 return false;
+            }
+
+            // Keep the first occurrence and preserve the submitted order.
+            if (isset($normalized_slugs[$slug])) {
+                continue;
             }
 
             $attribute_id = wc_attribute_taxonomy_id_by_name($slug);
             $attribute = $attribute_id ? wc_get_attribute($attribute_id) : false;
 
-            // Rechazar el conjunto completo antes de modificar los datos existentes.
-            if (!$attribute) {
+            // Validate the complete set before modifying existing mappings.
+            if (!$attribute || empty($attribute->id)) {
                 return false;
             }
 
+            $normalized_slugs[$slug] = true;
             $mappings[] = [
-                'attribute_id'   => $attribute->id,
+                'attribute_id'   => absint($attribute->id),
                 'attribute_slug' => $slug,
-                'display_order'  => $order,
+                'display_order'  => count($mappings),
             ];
+        }
 
-            $order++;
+        if (empty($mappings)) {
+            return false;
         }
 
         return $this->db->replace_mappings_for_category($category_id, $mappings);
     }
-
     /**
      * Agregar atributo individual
      */
