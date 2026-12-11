@@ -109,27 +109,43 @@ class PolyCor_Category_Mapper {
      */
     public function add_attribute_to_category($category_id, $attribute_slug) {
 
-        $attribute = wc_get_attribute(wc_attribute_taxonomy_id_by_name($attribute_slug));
-        if (!$attribute) return false;
+        $category_id = absint($category_id);
 
-        if ($this->db->mapping_exists($category_id, $attribute->id)) return false;
-
-        $existing = $this->db->get_mappings_by_category($category_id, false);
-        $max_order = 0;
-
-        foreach ($existing as $m) {
-            if ($m['display_order'] > $max_order)
-                $max_order = $m['display_order'];
+        if (!$category_id || !is_scalar($attribute_slug) || !$this->get_category_info($category_id)) {
+            return false;
         }
 
+        $attribute_slug = sanitize_title((string) $attribute_slug);
+        if ($attribute_slug === '') {
+            return false;
+        }
+
+        $attribute_id = wc_attribute_taxonomy_id_by_name($attribute_slug);
+        if (!$attribute_id) {
+            return false;
+        }
+
+        $attribute = wc_get_attribute($attribute_id);
+        if (!$attribute || empty($attribute->id)) {
+            return false;
+        }
+
+        $existing = $this->db->get_mappings_by_category($category_id, false);
+        $max_order = -1;
+
+        foreach ($existing as $mapping) {
+            $max_order = max($max_order, absint($mapping['display_order'] ?? 0));
+        }
+
+        // The unique database index is the final guard against concurrent duplicates.
+        // Do not perform a check-then-insert with mapping_exists().
         return $this->db->insert_mapping(
             $category_id,
-            $attribute->id,
+            absint($attribute->id),
             $attribute_slug,
             $max_order + 1
         );
     }
-
     /**
      * Eliminar mapeo
      */
