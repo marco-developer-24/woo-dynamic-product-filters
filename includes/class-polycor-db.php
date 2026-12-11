@@ -139,7 +139,21 @@ class PolyCor_DB {
             return false;
         }
 
+        // Serialize full replacements for this category, including when its
+        // mapping set is empty (row locks alone cannot reliably do that).
+        $lock_name = 'polycor_map_' . md5($this->table_name . ':' . $category_id);
+        $lock_acquired = $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 5)
+        );
+
+        if ((string) $lock_acquired !== '1') {
+            return false;
+        }
+
         if ($this->wpdb->query('START TRANSACTION') === false) {
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
             return false;
         }
 
@@ -151,6 +165,9 @@ class PolyCor_DB {
 
         if ($deleted === false) {
             $this->wpdb->query('ROLLBACK');
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
             return false;
         }
 
@@ -169,14 +186,24 @@ class PolyCor_DB {
 
             if ($result === false) {
                 $this->wpdb->query('ROLLBACK');
+                $this->wpdb->get_var(
+                    $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+                );
                 return false;
             }
         }
 
         if ($this->wpdb->query('COMMIT') === false) {
             $this->wpdb->query('ROLLBACK');
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
             return false;
         }
+
+        $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+        );
 
         return true;
     }
