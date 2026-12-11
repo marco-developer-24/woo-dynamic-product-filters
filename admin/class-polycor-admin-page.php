@@ -243,10 +243,16 @@ class PolyCor_Admin_Page {
 
         $result = $this->category_mapper->get_db()->delete_mappings_by_category($category_id);
 
-        if ($result) {
-            $this->add_admin_notice('success', __('Se eliminaron los mapeos de la categoría.', 'polycor-filters'));
+        if ($result === false) {
+            $this->add_admin_notice('error', __('No se pudieron eliminar los mapeos por un error de base de datos.', 'polycor-filters'));
+        } elseif ($result === 0) {
+            $this->add_admin_notice('info', __('La categoría no tenía mapeos para eliminar.', 'polycor-filters'));
         } else {
-            $this->add_admin_notice('error', __('No se pudieron eliminar los mapeos de la categoría.', 'polycor-filters'));
+            $this->add_admin_notice('success', sprintf(
+                /* translators: %d: number of deleted mappings. */
+                _n('%d mapeo eliminado correctamente.', '%d mapeos eliminados correctamente.', $result, 'polycor-filters'),
+                $result
+            ));
         }
 
         // Post/Redirect/Get prevents accidental resubmission when the page is refreshed.
@@ -269,8 +275,15 @@ class PolyCor_Admin_Page {
 
         $result = $this->category_mapper->remove_attribute_from_category($mapping_id);
 
-        $result ? wp_send_json_success(['message'=>'Eliminado correctamente'])
-                : wp_send_json_error(['message'=>'Error al eliminar']);
+        if ($result === false) {
+            wp_send_json_error(['message' => 'No se pudo eliminar el mapeo por un error de base de datos']);
+        }
+
+        if ($result === 0) {
+            wp_send_json_error(['message' => 'El mapeo ya no existe o fue eliminado anteriormente']);
+        }
+
+        wp_send_json_success(['message' => 'Mapeo eliminado correctamente']);
     }
 
     public function ajax_update_order() {

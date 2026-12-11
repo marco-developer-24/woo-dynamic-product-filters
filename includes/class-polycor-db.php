@@ -214,11 +214,18 @@ class PolyCor_DB {
      * @return bool
      */
     public function delete_mapping($id) {
+        $id = absint($id);
+
+        if (!$id) {
+            return false;
+        }
+
+        // Preserve wpdb's affected-row count: false = SQL error, 0 = not found.
         return $this->wpdb->delete(
             $this->table_name,
-            array('id' => absint($id)),
+            array('id' => $id),
             array('%d')
-        ) !== false;
+        );
     }
     
     /**
@@ -287,11 +294,18 @@ class PolyCor_DB {
      * @return bool
      */
     public function delete_mappings_by_category($category_id) {
+        $category_id = absint($category_id);
+
+        if (!$category_id) {
+            return false;
+        }
+
+        // Preserve wpdb's affected-row count for accurate admin feedback.
         return $this->wpdb->delete(
             $this->table_name,
-            array('category_id' => absint($category_id)),
+            array('category_id' => $category_id),
             array('%d')
-        ) !== false;
+        );
     }
     
     /**
