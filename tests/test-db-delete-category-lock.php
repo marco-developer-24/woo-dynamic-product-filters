@@ -99,4 +99,28 @@ assert_same(false, $db->delete_mappings_by_category(12), 'rejects lock acquisiti
 assert_same([], $wpdb->queries, 'does not start a transaction without the lock');
 assert_same(0, count($wpdb->release_calls), 'does not release a lock it did not acquire');
 
+$wpdb->lock_result = '1';
+$wpdb->queries = [];
+$wpdb->release_calls = [];
+$wpdb->engine = 'MyISAM';
+assert_same(false, $db->delete_mappings_by_category(12), 'rejects tables without transactional storage');
+assert_same([], $wpdb->queries, 'does not start a transaction on a non-InnoDB table');
+assert_same(1, count($wpdb->release_calls), 'releases the lock when the table engine is unsupported');
+
+$wpdb->engine = 'InnoDB';
+$wpdb->queries = [];
+$wpdb->release_calls = [];
+$wpdb->fail_start = true;
+assert_same(false, $db->delete_mappings_by_category(12), 'reports transaction start failure');
+assert_same(['START TRANSACTION'], $wpdb->queries, 'does not attempt deletion when transaction start fails');
+assert_same(1, count($wpdb->release_calls), 'releases the lock after transaction start failure');
+
+$wpdb->fail_start = false;
+$wpdb->queries = [];
+$wpdb->release_calls = [];
+$wpdb->fail_commit = true;
+assert_same(false, $db->delete_mappings_by_category(12), 'reports transaction commit failure');
+assert_same(['START TRANSACTION', 'COMMIT', 'ROLLBACK'], $wpdb->queries, 'attempts rollback after commit failure');
+assert_same(1, count($wpdb->release_calls), 'releases the lock after commit failure');
+
 echo "\nAll category deletion lock tests passed.\n";
