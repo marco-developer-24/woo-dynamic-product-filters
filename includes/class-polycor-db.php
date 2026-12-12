@@ -370,40 +370,129 @@ class PolyCor_DB {
      * @return bool
      */
     public function update_mapping($id, $data) {
+        $id = absint($id);
+
+        if (!$id || !is_array($data) || empty($data)) {
+            return false;
+        }
+
         $allowed_fields = array('category_id', 'attribute_id', 'attribute_slug', 'display_order', 'is_active');
         $update_data = array();
         $format = array();
-        
+
         foreach ($data as $key => $value) {
-            if (in_array($key, $allowed_fields)) {
-                if ($key === 'attribute_slug') {
-                    $update_data[$key] = sanitize_title($value);
-                    $format[] = '%s';
-                } else {
-                    $update_data[$key] = absint($value);
-                    $format[] = '%d';
+            if (!in_array($key, $allowed_fields, true)) {
+                continue;
+            }
+
+            if ($key === 'attribute_slug') {
+                if (!is_scalar($value)) {
+                    return false;
                 }
+                $normalized_slug = sanitize_title((string) $value);
+                if ($normalized_slug === '') {
+                    return false;
+                }
+                $update_data[$key] = $normalized_slug;
+                $format[] = '%s';
+            } else {
+                $update_data[$key] = absint($value);
+                $format[] = '%d';
             }
         }
-        
+
         if (empty($update_data)) {
             return false;
         }
-        
-        return $this->wpdb->update(
-            $this->table_name,
-            $update_data,
-            array('id' => absint($id)),
-            $format,
-            array('%d')
-        ) !== false;
+
+        // Resolve the current category before acquiring its shared writer lock.
+        $category_id = absint($this->wpdb->get_var(
+            $this->wpdb->prepare(
+                "SELECT category_id FROM {$this->table_name} WHERE id = %d",
+                $id
+            )
+        ));
+
+        if (!$category_id) {
+            return false;
+        }
+
+        // Moving a mapping between categories requires a coordinated two-category
+        // operation. Keep this method scoped to its current category.
+        if (
+            isset($update_data['category_id']) &&
+            $update_data['category_id'] !== $category_id
+        ) {
+            return false;
+        }
+
+        $table_status = $this->wpdb->get_row(
+            $this->wpdb->prepare("SHOW TABLE STATUS WHERE Name = %s", $this->table_name),
+            ARRAY_A
+        );
+
+        if (!is_array($table_status) || strtolower($table_status['Engine'] ?? '') !== 'innodb') {
+            return false;
+        }
+
+        $lock_name = 'polycor_map_' . md5($this->table_name . ':' . $category_id);
+        $lock_acquired = $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 5)
+        );
+
+        if ((string) $lock_acquired !== '1') {
+            return false;
+        }
+
+        try {
+            if ($this->wpdb->query('START TRANSACTION') === false) {
+                return false;
+            }
+
+            $current = $this->wpdb->get_row(
+                $this->wpdb->prepare(
+                    "SELECT category_id FROM {$this->table_name} WHERE id = %d FOR UPDATE",
+                    $id
+                ),
+                ARRAY_A
+            );
+
+            if (!is_array($current) || absint($current['category_id'] ?? 0) !== $category_id) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            $updated = $this->wpdb->update(
+                $this->table_name,
+                $update_data,
+                array('id' => $id, 'category_id' => $category_id),
+                $format,
+                array('%d', '%d')
+            );
+
+            if ($updated === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            if ($this->wpdb->query('COMMIT') === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            return true;
+        } finally {
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
+        }
     }
-    
+
     /**
-     * Eliminar mapeo
+     * Eliminar mapeo dentro del bloqueo compartido de su categoría.
      *
-     * @param int $id ID del registro
-     * @return bool
+     * @param int $id ID del registro.
+     * @return int|false Número de filas eliminadas o false en error.
      */
     public function delete_mapping($id) {
         $id = absint($id);
@@ -412,14 +501,78 @@ class PolyCor_DB {
             return false;
         }
 
-        // Preserve wpdb's affected-row count: false = SQL error, 0 = not found.
-        return $this->wpdb->delete(
-            $this->table_name,
-            array('id' => $id),
-            array('%d')
+        $category_id = absint($this->wpdb->get_var(
+            $this->wpdb->prepare(
+                "SELECT category_id FROM {$this->table_name} WHERE id = %d",
+                $id
+            )
+        ));
+
+        if (!$category_id) {
+            return 0;
+        }
+
+        $table_status = $this->wpdb->get_row(
+            $this->wpdb->prepare("SHOW TABLE STATUS WHERE Name = %s", $this->table_name),
+            ARRAY_A
         );
+
+        if (!is_array($table_status) || strtolower($table_status['Engine'] ?? '') !== 'innodb') {
+            return false;
+        }
+
+        $lock_name = 'polycor_map_' . md5($this->table_name . ':' . $category_id);
+        $lock_acquired = $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 5)
+        );
+
+        if ((string) $lock_acquired !== '1') {
+            return false;
+        }
+
+        try {
+            if ($this->wpdb->query('START TRANSACTION') === false) {
+                return false;
+            }
+
+            $current = $this->wpdb->get_row(
+                $this->wpdb->prepare(
+                    "SELECT category_id FROM {$this->table_name} WHERE id = %d FOR UPDATE",
+                    $id
+                ),
+                ARRAY_A
+            );
+
+            if (!is_array($current) || absint($current['category_id'] ?? 0) !== $category_id) {
+                $this->wpdb->query('ROLLBACK');
+                return 0;
+            }
+
+            $deleted = $this->wpdb->delete(
+                $this->table_name,
+                array('id' => $id, 'category_id' => $category_id),
+                array('%d', '%d')
+            );
+
+            if ($deleted === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            if ($this->wpdb->query('COMMIT') === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            // Preserve affected-row semantics: zero is a valid no-op result.
+            return $deleted;
+        } finally {
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
+        }
     }
-    
+
     /**
      * Obtener mapeos por categoría
      *
