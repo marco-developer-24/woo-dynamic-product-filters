@@ -300,48 +300,66 @@ class PolyCor_DB {
             return false;
         }
 
-        if ($this->wpdb->query('START TRANSACTION') === false) {
+        // Use the same category-scoped advisory lock as replacement,
+        // deletion and reordering so all category writes are serialized.
+        $lock_name = 'polycor_map_' . md5($this->table_name . ':' . $category_id);
+        $lock_acquired = $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 5)
+        );
+
+        if ((string) $lock_acquired !== '1') {
             return false;
         }
 
-        // Lock the category's index range so concurrent appends cannot read
-        // the same maximum position. category_id has a supporting index.
-        $existing = $this->wpdb->get_results(
-            $this->wpdb->prepare(
-                "SELECT display_order FROM {$this->table_name} WHERE category_id = %d ORDER BY display_order ASC, id ASC FOR UPDATE",
-                $category_id
-            ),
-            ARRAY_A
-        );
+        try {
+            if ($this->wpdb->query('START TRANSACTION') === false) {
+                return false;
+            }
 
-        if (!is_array($existing)) {
-            $this->wpdb->query('ROLLBACK');
-            return false;
-        }
+            // The advisory lock serializes cooperating writers; row locks
+            // protect the selected records during order calculation.
+            $existing = $this->wpdb->get_results(
+                $this->wpdb->prepare(
+                    "SELECT display_order FROM {$this->table_name} WHERE category_id = %d ORDER BY display_order ASC, id ASC FOR UPDATE",
+                    $category_id
+                ),
+                ARRAY_A
+            );
 
-        $max_order = -1;
-        foreach ($existing as $mapping) {
-            $max_order = max($max_order, absint($mapping['display_order'] ?? 0));
-        }
+            if (!is_array($existing)) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
 
-        $inserted = $this->insert_mapping(
-            $category_id,
-            $attribute_id,
-            $attribute_slug,
-            $max_order + 1
-        );
+            $max_order = -1;
+            foreach ($existing as $mapping) {
+                $max_order = max($max_order, absint($mapping['display_order'] ?? 0));
+            }
 
-        if ($inserted === false || is_wp_error($inserted)) {
-            $this->wpdb->query('ROLLBACK');
+            $inserted = $this->insert_mapping(
+                $category_id,
+                $attribute_id,
+                $attribute_slug,
+                $max_order + 1
+            );
+
+            if ($inserted === false || is_wp_error($inserted)) {
+                $this->wpdb->query('ROLLBACK');
+                return $inserted;
+            }
+
+            if ($this->wpdb->query('COMMIT') === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
             return $inserted;
+        } finally {
+            // MySQL advisory locks survive transaction completion.
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
         }
-
-        if ($this->wpdb->query('COMMIT') === false) {
-            $this->wpdb->query('ROLLBACK');
-            return false;
-        }
-
-        return $inserted;
     }
 
     /**
