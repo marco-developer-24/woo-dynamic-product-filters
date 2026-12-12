@@ -655,4 +655,5 @@ class PolyCor_DB {
                 $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
             );
         }
-    }}
+    }
+}
