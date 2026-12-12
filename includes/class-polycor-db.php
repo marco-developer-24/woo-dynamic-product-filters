@@ -572,7 +572,8 @@ class PolyCor_DB {
             return false;
         }
 
-        // Do not report a successful reorder if the table cannot roll back partial writes.
+        // Reordering must use the same category-scoped advisory lock as
+        // replacement and deletion, not only InnoDB row locks.
         $table_status = $this->wpdb->get_row(
             $this->wpdb->prepare(
                 "SHOW TABLE STATUS WHERE Name = %s",
@@ -589,54 +590,69 @@ class PolyCor_DB {
             return false;
         }
 
-        if ($this->wpdb->query('START TRANSACTION') === false) {
-            return false;
-        }
-
-        // Read and lock the complete category set inside the transaction.
-        // This prevents a concurrent insert/delete from invalidating the
-        // submitted order between validation and persistence.
-        $current_ids = $this->wpdb->get_col(
-            $this->wpdb->prepare(
-                "SELECT id FROM {$this->table_name} WHERE category_id = %d ORDER BY id ASC FOR UPDATE",
-                $category_id
-            )
+        $lock_name = 'polycor_map_' . md5($this->table_name . ':' . $category_id);
+        $lock_acquired = $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 5)
         );
 
-        if (!is_array($current_ids)) {
-            $this->wpdb->query('ROLLBACK');
+        if ((string) $lock_acquired !== '1') {
             return false;
         }
 
-        $current_ids = array_map('absint', $current_ids);
-        $submitted_ids = array_keys($normalized);
-        sort($current_ids, SORT_NUMERIC);
-        sort($submitted_ids, SORT_NUMERIC);
+        try {
+            if ($this->wpdb->query('START TRANSACTION') === false) {
+                return false;
+            }
 
-        if ($current_ids !== $submitted_ids) {
-            $this->wpdb->query('ROLLBACK');
-            return false;
-        }
-
-        foreach ($normalized as $mapping_id => $display_order) {
-            $result = $this->wpdb->update(
-                $this->table_name,
-                array('display_order' => $display_order),
-                array('id' => $mapping_id, 'category_id' => $category_id),
-                array('%d'),
-                array('%d', '%d')
+            // Verify and lock the complete category set after acquiring the
+            // shared category lock. This rejects stale or partial reorder payloads.
+            $current_ids = $this->wpdb->get_col(
+                $this->wpdb->prepare(
+                    "SELECT id FROM {$this->table_name} WHERE category_id = %d ORDER BY id ASC FOR UPDATE",
+                    $category_id
+                )
             );
 
-            if ($result === false) {
+            if (!is_array($current_ids)) {
                 $this->wpdb->query('ROLLBACK');
                 return false;
             }
-        }
 
-        if ($this->wpdb->query('COMMIT') === false) {
-            $this->wpdb->query('ROLLBACK');
-            return false;
-        }
+            $current_ids = array_map('absint', $current_ids);
+            $submitted_ids = array_keys($normalized);
+            sort($current_ids, SORT_NUMERIC);
+            sort($submitted_ids, SORT_NUMERIC);
 
-        return true;
+            if ($current_ids !== $submitted_ids) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            foreach ($normalized as $mapping_id => $display_order) {
+                $result = $this->wpdb->update(
+                    $this->table_name,
+                    array('display_order' => $display_order),
+                    array('id' => $mapping_id, 'category_id' => $category_id),
+                    array('%d'),
+                    array('%d', '%d')
+                );
+
+                if ($result === false) {
+                    $this->wpdb->query('ROLLBACK');
+                    return false;
+                }
+            }
+
+            if ($this->wpdb->query('COMMIT') === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            return true;
+        } finally {
+            // Advisory locks are connection-scoped and are not released by COMMIT.
+            $this->wpdb->get_var(
+                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            );
+        }
     }}
