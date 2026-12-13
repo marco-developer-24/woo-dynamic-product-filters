@@ -22,15 +22,51 @@ if ($notices) {
         );
     }
 }
+<?php
+// Resumen de configuración: reutiliza los datos ya cargados por el controlador.
+$configured_categories_count = is_array($mappings_summary) ? count($mappings_summary) : 0;
+$assigned_attributes_count = 0;
+
+if (is_array($mappings_summary)) {
+    foreach ($mappings_summary as $mapping_data) {
+        $assigned_attributes_count += isset($mapping_data['attributes']) && is_array($mapping_data['attributes'])
+            ? count($mapping_data['attributes'])
+            : 0;
+    }
+}
+
+$available_attributes_count = is_array($attributes) ? count($attributes) : 0;
 ?>
 
 <div class="wrap polycor-admin-wrap">
     <h1><?php _e('Dynamic Filters - Mapeo de Filtros', 'polycor-filters'); ?></h1>
     
     <p class="description">
-        <?php _e('Asocia atributos de WooCommerce con categorías de productos para mostrar filtros dinámicos en el front-end.', 'polycor-filters'); ?>
+        <?php esc_html_e('Asocia atributos de WooCommerce con categorías de productos para mostrar filtros dinámicos en el front-end.', 'polycor-filters'); ?>
     </p>
-    
+
+    <section class="polycor-overview" aria-labelledby="polycor-overview-title">
+        <div class="polycor-overview-heading">
+            <h2 id="polycor-overview-title"><?php esc_html_e('Estado de configuración', 'polycor-filters'); ?></h2>
+            <p><?php esc_html_e('Resumen de los filtros disponibles para organizar el catálogo.', 'polycor-filters'); ?></p>
+        </div>
+
+        <dl class="polycor-overview-metrics">
+            <div class="polycor-overview-metric">
+                <dt><?php esc_html_e('Categorías configuradas', 'polycor-filters'); ?></dt>
+                <dd><?php echo esc_html(number_format_i18n($configured_categories_count)); ?></dd>
+            </div>
+            <div class="polycor-overview-metric">
+                <dt><?php esc_html_e('Atributos asignados', 'polycor-filters'); ?></dt>
+                <dd><?php echo esc_html(number_format_i18n($assigned_attributes_count)); ?></dd>
+            </div>
+            <div class="polycor-overview-metric">
+                <dt><?php esc_html_e('Atributos disponibles', 'polycor-filters'); ?></dt>
+                <dd><?php echo esc_html(number_format_i18n($available_attributes_count)); ?></dd>
+            </div>
+        </dl>
+    </section>
+
     <hr class="wp-header-end">
     
     <!-- Tabs de navegación -->
