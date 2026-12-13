@@ -857,3 +857,82 @@
         gap: 6px;
     }
 }
+
+
+/* =========================================================
+   16. Configuration overview
+   ========================================================= */
+
+.wrap.polycor-admin-wrap .polycor-overview {
+    display: grid;
+    grid-template-columns: minmax(190px, .8fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 24px;
+    margin: 22px 0 18px;
+    padding: 20px 22px;
+    border: 1px solid var(--polycor-border);
+    border-radius: var(--polycor-radius-lg);
+    background: var(--polycor-white);
+    box-shadow: var(--polycor-shadow);
+}
+
+.wrap.polycor-admin-wrap .polycor-overview-heading h2 {
+    margin: 0 0 6px;
+    color: var(--polycor-ink);
+    font-size: 15px;
+    font-weight: 650;
+}
+
+.wrap.polycor-admin-wrap .polycor-overview-heading p {
+    margin: 0;
+    color: var(--polycor-muted);
+    font-size: 12px;
+    line-height: 1.55;
+}
+
+.wrap.polycor-admin-wrap .polycor-overview-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin: 0;
+}
+
+.wrap.polycor-admin-wrap .polycor-overview-metric {
+    min-width: 0;
+    padding: 12px 14px;
+    border: 1px solid var(--polycor-border);
+    border-radius: var(--polycor-radius-md);
+    background: var(--polycor-surface);
+}
+
+.wrap.polycor-admin-wrap .polycor-overview-metric dt {
+    margin: 0 0 5px;
+    color: var(--polycor-muted);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.wrap.polycor-admin-wrap .polycor-overview-metric dd {
+    margin: 0;
+    color: var(--polycor-ink);
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+}
+
+@media screen and (max-width: 782px) {
+    .wrap.polycor-admin-wrap .polycor-overview {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 16px;
+        padding: 16px;
+    }
+}
+
+@media screen and (max-width: 480px) {
+    .wrap.polycor-admin-wrap .polycor-overview-metrics {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
