@@ -936,3 +936,30 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+
+/* =========================================================
+   17. Selected attribute feedback
+   ========================================================= */
+
+.wrap.polycor-admin-wrap .polycor-available-list .polycor-attr-item.is-selected,
+.wrap.polycor-admin-wrap .polycor-frequent-items .polycor-attr-item.is-selected {
+    border-left: 3px solid var(--polycor-success);
+    background: #f0f8f3;
+    color: var(--polycor-success);
+    cursor: default;
+}
+
+.wrap.polycor-admin-wrap .polycor-available-list .polycor-attr-item.is-selected::after,
+.wrap.polycor-admin-wrap .polycor-frequent-items .polycor-attr-item.is-selected::after {
+    content: "Seleccionado";
+    margin-top: 2px;
+    color: var(--polycor-success);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.wrap.polycor-admin-wrap .polycor-available-list .polycor-attr-item.is-selected:hover,
+.wrap.polycor-admin-wrap .polycor-frequent-items .polycor-attr-item.is-selected:hover {
+    background: #f0f8f3;
+}
