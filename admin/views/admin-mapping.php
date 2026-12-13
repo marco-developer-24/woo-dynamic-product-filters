@@ -22,7 +22,6 @@ if ($notices) {
         );
     }
 }
-<?php
 // Resumen de configuración: reutiliza los datos ya cargados por el controlador.
 $configured_categories_count = is_array($mappings_summary) ? count($mappings_summary) : 0;
 $assigned_attributes_count = 0;
