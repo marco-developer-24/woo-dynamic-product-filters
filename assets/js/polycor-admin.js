@@ -137,6 +137,29 @@
             this.setupRemoveAttribute();
             this.setupSelectedOrderControls();
             this.setupSelectedSortable();
+            this.syncAvailableAttributeState();
+        },
+
+        /**
+         * Reflejar en la lista disponible qué atributos ya fueron seleccionados.
+         */
+        syncAvailableAttributeState: function() {
+            const selectedSlugs = {};
+
+            $('#polycor-selected-list .polycor-selected-item').each(function() {
+                const slug = $(this).attr('data-slug');
+                if (slug) {
+                    selectedSlugs[slug] = true;
+                }
+            });
+
+            $('.polycor-available-list .polycor-attr-item, .polycor-frequent-items .polycor-attr-item').each(function() {
+                const $item = $(this);
+                const isSelected = !!selectedSlugs[$item.attr('data-attr-slug')];
+
+                $item.toggleClass('is-selected', isSelected)
+                    .attr('aria-pressed', isSelected ? 'true' : 'false');
+            });
         },
 
         /**
@@ -197,6 +220,7 @@
             }).appendTo($item);
 
             $('#polycor-selected-list').append($item);
+            this.syncAvailableAttributeState();
             this.updateHiddenInputs();
             this.updateSelectedCount();
         },
@@ -287,6 +311,7 @@
         setupRemoveAttribute: function() {
             $(document).on('click', '.polycor-remove-attr', function() {
                 $(this).closest('.polycor-selected-item').remove();
+                PolycorAdmin.syncAvailableAttributeState();
                 PolycorAdmin.updateHiddenInputs();
                 PolycorAdmin.updateSelectedCount();
             });
@@ -371,7 +396,8 @@
 
                         const $item = $('<button>', {
                             type: 'button',
-                            'class': 'polycor-attr-item polycor-frequent-item'
+                            'class': 'polycor-attr-item polycor-frequent-item',
+                            'aria-pressed': 'false'
                         }).attr({
                             'data-attr-slug': slug,
                             'data-attr-name': name.toLowerCase()
@@ -388,6 +414,8 @@
 
                         $container.append($item);
                     });
+
+                    self.syncAvailableAttributeState();
                 },
                 error: function() {
                     $container.empty().append($('<p>', {
