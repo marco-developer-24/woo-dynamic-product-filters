@@ -89,6 +89,7 @@ $selected_attributes = isset($selected_attributes) && is_array($selected_attribu
                             <button
                                 type="button"
                                 class="polycor-attr-item"
+                                aria-pressed="false"
                                 data-attr-slug="<?php echo esc_attr($attr['slug']); ?>"
                                 data-attr-name="<?php echo esc_attr(strtolower($attr['name'])); ?>"
                             >
