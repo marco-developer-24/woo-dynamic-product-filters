@@ -40,6 +40,17 @@ class Polycor_Test_WPDB {
         return $query;
     }
 
+    public function get_var($query) {
+        if (strpos($query, 'GET_LOCK') !== false) {
+            $this->lock_queries[] = $query;
+            return '1';
+        }
+        if (strpos($query, 'RELEASE_LOCK') !== false) {
+            return 1;
+        }
+        return null;
+    }
+
     public function get_row($query, $format = null) {
         return ['Engine' => 'InnoDB'];
     }
@@ -72,7 +83,8 @@ $db = new PolyCor_DB();
 assert_same(true, $db->update_display_order([10 => 1, 11 => 0], 5), 'persists a complete category order');
 assert_same(['START TRANSACTION', 'COMMIT'], $wpdb->queries, 'commits successful reorders atomically');
 assert_same(2, count($wpdb->updates), 'updates each mapping in the submitted category');
-assert_same(true, strpos($wpdb->lock_queries[0], 'FOR UPDATE') !== false, 'locks the category mapping set while validating it');
+assert_same(true, strpos($wpdb->lock_queries[0], 'GET_LOCK') !== false, 'acquires the category advisory lock before reordering');
+assert_same(true, strpos($wpdb->queries[0], 'START TRANSACTION') !== false, 'starts a transaction after acquiring the advisory lock');
 
 $wpdb->queries = [];
 $wpdb->updates = [];
