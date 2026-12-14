@@ -209,6 +209,50 @@ class PolyCor_DB {
     }
 
     /**
+     * Comprobar que la tabla admite transacciones.
+     */
+    private function supports_transactional_writes() {
+        $table_status = $this->wpdb->get_row(
+            $this->wpdb->prepare(
+                "SHOW TABLE STATUS WHERE Name = %s",
+                $this->table_name
+            ),
+            ARRAY_A
+        );
+
+        return is_array($table_status)
+            && !empty($table_status['Engine'])
+            && strtolower($table_status['Engine']) === 'innodb';
+    }
+
+    /**
+     * Construir un nombre de bloqueo estable y limitado por categoría.
+     */
+    private function get_category_lock_name($category_id) {
+        return 'polycor_map_' . md5($this->table_name . ':' . absint($category_id));
+    }
+
+    /**
+     * Adquirir el bloqueo nominal compartido por todas las escrituras.
+     */
+    private function acquire_category_lock($lock_name) {
+        $result = $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 5)
+        );
+
+        return (string) $result === '1';
+    }
+
+    /**
+     * Liberar un bloqueo nominal de categoría.
+     */
+    private function release_category_lock($lock_name) {
+        return $this->wpdb->get_var(
+            $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+        );
+    }
+
+    /**
      * Obtener nombre de la tabla
      *
      * @return string
