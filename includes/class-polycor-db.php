@@ -227,7 +227,59 @@ class PolyCor_DB {
      * @return int|false ID insertado o false en error
      */
     public function insert_mapping($category_id, $attribute_id, $attribute_slug, $display_order = 0) {
-        // Clear a previous query error so the result belongs to this insert.
+        $category_id = absint($category_id);
+        $attribute_id = absint($attribute_id);
+        $attribute_slug = sanitize_title($attribute_slug);
+        $display_order = absint($display_order);
+
+        if (!$category_id || !$attribute_id || $attribute_slug === '') {
+            return false;
+        }
+
+        if (!$this->supports_transactional_writes()) {
+            return false;
+        }
+
+        $lock_name = $this->get_category_lock_name($category_id);
+        if (!$this->acquire_category_lock($lock_name)) {
+            return false;
+        }
+
+        try {
+            if ($this->wpdb->query('START TRANSACTION') === false) {
+                return false;
+            }
+
+            $inserted = $this->insert_mapping_unlocked(
+                $category_id,
+                $attribute_id,
+                $attribute_slug,
+                $display_order
+            );
+
+            if ($inserted === false || is_wp_error($inserted)) {
+                $this->wpdb->query('ROLLBACK');
+                return $inserted;
+            }
+
+            if ($this->wpdb->query('COMMIT') === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            return $inserted;
+        } finally {
+            $this->release_category_lock($lock_name);
+        }
+    }
+
+    /**
+     * Insertar un mapeo cuando el llamador ya posee el bloqueo de categoría
+     * y una transacción activa.
+     *
+     * @return int|WP_Error
+     */
+    private function insert_mapping_unlocked($category_id, $attribute_id, $attribute_slug, $display_order = 0) {
         $this->wpdb->last_error = '';
 
         $result = $this->wpdb->insert(
@@ -246,7 +298,6 @@ class PolyCor_DB {
             return absint($this->wpdb->insert_id);
         }
 
-        // Keep database diagnostics internal; expose a stable, actionable code.
         $last_error = (string) $this->wpdb->last_error;
         if (
             stripos($last_error, 'duplicate entry') !== false &&
@@ -263,7 +314,7 @@ class PolyCor_DB {
             __('No se pudo guardar el atributo por un error de base de datos.', 'polycor-filters')
         );
     }
-    
+
     /**
      * Insertar un atributo al final del orden de una categoría de forma atómica.
      *
@@ -336,7 +387,7 @@ class PolyCor_DB {
                 $max_order = max($max_order, absint($mapping['display_order'] ?? 0));
             }
 
-            $inserted = $this->insert_mapping(
+            $inserted = $this->insert_mapping_unlocked(
                 $category_id,
                 $attribute_id,
                 $attribute_slug,
