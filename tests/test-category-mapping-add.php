@@ -64,13 +64,15 @@ class Polycor_Add_Mapping_Test_DB {
         return $this->mappings;
     }
 
-    public function insert_mapping($category_id, $attribute_id, $slug, $order) {
+    public function insert_mapping_at_next_order($category_id, $attribute_id, $slug) {
+        $max_order = -1;
+        foreach ($this->mappings as $mapping) {
+            $max_order = max($max_order, absint($mapping['display_order'] ?? 0));
+        }
+
+        $order = $max_order + 1;
         $this->insert_calls[] = compact('category_id', 'attribute_id', 'slug', 'order');
         return $this->insert_result;
-    }
-
-    public function mapping_exists($category_id, $attribute_id) {
-        throw new RuntimeException('The mapper must not use a check-then-insert duplicate guard.');
     }
 }
 
