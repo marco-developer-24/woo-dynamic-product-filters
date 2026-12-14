@@ -54,6 +54,38 @@ class Polycor_Insert_Test_WPDB {
     public $insert_id = 41;
     public $last_error = '';
     public $insert_result = 1;
+    public $queries = [];
+    public $lock_calls = [];
+    public $release_calls = [];
+
+    public function prepare($query, ...$args) {
+        foreach ($args as $value) {
+            $replacement = is_int($value) ? (string) $value : "'" . addslashes((string) $value) . "'";
+            $query = preg_replace('/%[ds]/', $replacement, $query, 1);
+        }
+        return $query;
+    }
+
+    public function get_row($query, $format = null) {
+        return ['Engine' => 'InnoDB'];
+    }
+
+    public function get_var($query) {
+        if (strpos($query, 'GET_LOCK') !== false) {
+            $this->lock_calls[] = $query;
+            return '1';
+        }
+        if (strpos($query, 'RELEASE_LOCK') !== false) {
+            $this->release_calls[] = $query;
+            return 1;
+        }
+        return null;
+    }
+
+    public function query($query) {
+        $this->queries[] = $query;
+        return 1;
+    }
 
     public function insert($table, $data, $format) {
         return $this->insert_result;
@@ -67,6 +99,13 @@ $GLOBALS['wpdb'] = $wpdb;
 $db = new PolyCor_DB();
 
 assert_same(41, $db->insert_mapping(12, 4, 'color', 0), 'returns the inserted mapping ID');
+assert_same(1, count($wpdb->lock_calls), 'acquires a category lock before direct insertion');
+assert_same(1, count($wpdb->release_calls), 'releases the category lock after direct insertion');
+assert_same(['START TRANSACTION', 'COMMIT'], $wpdb->queries, 'wraps direct insertion in a transaction');
+
+$wpdb->queries = [];
+$wpdb->lock_calls = [];
+$wpdb->release_calls = [];
 
 $wpdb->insert_result = false;
 $wpdb->last_error = "Duplicate entry '12-4' for key 'unique_cat_attr'";
@@ -74,11 +113,19 @@ $result = $db->insert_mapping(12, 4, 'color', 0);
 assert_same(true, $result instanceof WP_Error, 'returns a typed error for a failed insert');
 assert_same('duplicate_category_attribute', $result->get_error_code(), 'classifies unique-index conflicts separately');
 assert_same('Este atributo ya está asignado a la categoría.', $result->get_error_message(), 'returns a safe duplicate message without SQL details');
+assert_same(['START TRANSACTION', 'ROLLBACK'], $wpdb->queries, 'rolls back a duplicate insert');
+assert_same(1, count($wpdb->release_calls), 'releases the lock after duplicate insert failure');
+
+$wpdb->queries = [];
+$wpdb->lock_calls = [];
+$wpdb->release_calls = [];
 
 $wpdb->last_error = 'Unknown column in field list';
 $result = $db->insert_mapping(12, 4, 'color', 0);
 assert_same(true, $result instanceof WP_Error, 'returns a typed error for other SQL failures');
 assert_same('mapping_insert_failed', $result->get_error_code(), 'does not misclassify unrelated database errors');
 assert_same('No se pudo guardar el atributo por un error de base de datos.', $result->get_error_message(), 'does not expose raw database diagnostics');
+assert_same(['START TRANSACTION', 'ROLLBACK'], $wpdb->queries, 'rolls back an unexpected insert failure');
+assert_same(1, count($wpdb->release_calls), 'releases the lock after unexpected insert failure');
 
 echo "\nAll database insert result tests passed.\n";
