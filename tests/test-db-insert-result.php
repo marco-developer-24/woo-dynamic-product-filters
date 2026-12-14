@@ -20,6 +20,10 @@ function __( $message, $domain = null ) {
     return $message;
 }
 
+function is_wp_error($value) {
+    return $value instanceof WP_Error;
+}
+
 class WP_Error {
     private $code;
     private $message;
