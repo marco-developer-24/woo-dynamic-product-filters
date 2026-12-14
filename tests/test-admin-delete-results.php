@@ -27,6 +27,47 @@ class Polycor_Delete_Test_WPDB {
     public $prefix = 'wp_';
     public $delete_result = 1;
     public $delete_calls = [];
+    public $queries = [];
+    public $lock_calls = [];
+    public $release_calls = [];
+
+    public function prepare($query, ...$args) {
+        foreach ($args as $value) {
+            $replacement = is_int($value) ? (string) $value : "'" . addslashes((string) $value) . "'";
+            $query = preg_replace('/%[ds]/', $replacement, $query, 1);
+        }
+        return $query;
+    }
+
+    public function get_var($query) {
+        if (strpos($query, 'GET_LOCK') !== false) {
+            $this->lock_calls[] = $query;
+            return '1';
+        }
+        if (strpos($query, 'RELEASE_LOCK') !== false) {
+            $this->release_calls[] = $query;
+            return 1;
+        }
+        if (strpos($query, 'SELECT category_id') !== false) {
+            return 12;
+        }
+        return null;
+    }
+
+    public function get_row($query, $format = null) {
+        if (strpos($query, 'SHOW TABLE STATUS') !== false) {
+            return ['Engine' => 'InnoDB'];
+        }
+        if (strpos($query, 'FOR UPDATE') !== false) {
+            return ['category_id' => 12];
+        }
+        return null;
+    }
+
+    public function query($query) {
+        $this->queries[] = $query;
+        return 1;
+    }
 
     public function delete($table, $where, $format) {
         $this->delete_calls[] = ['table' => $table, 'where' => $where, 'format' => $format];
@@ -41,7 +82,10 @@ $GLOBALS['wpdb'] = $wpdb;
 $db = new PolyCor_DB();
 
 assert_same(1, $db->delete_mapping(7), 'returns the number of rows deleted for a mapping');
-assert_same(['id' => 7], $wpdb->delete_calls[0]['where'], 'deletes by mapping ID');
+assert_same(['START TRANSACTION', 'COMMIT'], $wpdb->queries, 'wraps individual deletion in a transaction');
+assert_same(1, count($wpdb->lock_calls), 'acquires the category lock before individual deletion');
+assert_same(1, count($wpdb->release_calls), 'releases the category lock after individual deletion');
+assert_same(['id' => 7, 'category_id' => 12], $wpdb->delete_calls[0]['where'], 'deletes by mapping ID and its verified category');
 
 $wpdb->delete_result = 0;
 assert_same(0, $db->delete_mapping(7), 'preserves zero rows affected for a missing mapping');
