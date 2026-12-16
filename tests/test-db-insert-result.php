@@ -59,6 +59,7 @@ class_alias('Polycor_Test_WPDB', 'Polycor_Insert_Test_WPDB');
 require_once dirname(__DIR__) . '/includes/class-polycor-db.php';
 
 $wpdb = new Polycor_Insert_Test_WPDB();
+$wpdb->insert_id = 41;
 $GLOBALS['wpdb'] = $wpdb;
 $db = new PolyCor_DB();
 
