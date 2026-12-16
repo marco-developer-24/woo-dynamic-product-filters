@@ -53,50 +53,8 @@ function assert_same($expected, $actual, $message) {
     echo "PASS: {$message}\n";
 }
 
-class Polycor_Insert_Test_WPDB {
-    public $prefix = 'wp_';
-    public $insert_id = 41;
-    public $last_error = '';
-    public $insert_result = 1;
-    public $insert_error = '';
-    public $queries = [];
-    public $lock_calls = [];
-    public $release_calls = [];
-
-    public function prepare($query, ...$args) {
-        foreach ($args as $value) {
-            $replacement = is_int($value) ? (string) $value : "'" . addslashes((string) $value) . "'";
-            $query = preg_replace('/%[ds]/', $replacement, $query, 1);
-        }
-        return $query;
-    }
-
-    public function get_row($query, $format = null) {
-        return ['Engine' => 'InnoDB'];
-    }
-
-    public function get_var($query) {
-        if (strpos($query, 'GET_LOCK') !== false) {
-            $this->lock_calls[] = $query;
-            return '1';
-        }
-        if (strpos($query, 'RELEASE_LOCK') !== false) {
-            $this->release_calls[] = $query;
-            return 1;
-        }
-        return null;
-    }
-
-    public function query($query) {
-        $this->queries[] = $query;
-        return 1;
-    }
-
-    public function insert($table, $data, $format) {
-        $this->last_error = $this->insert_error;
-        return $this->insert_result;
-    }
-}
+require_once __DIR__ . '/bootstrap/mock-wpdb.php';
+class_alias('Polycor_Test_WPDB', 'Polycor_Insert_Test_WPDB');
 
 require_once dirname(__DIR__) . '/includes/class-polycor-db.php';
 
