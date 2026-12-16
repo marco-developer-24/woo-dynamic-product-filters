@@ -58,6 +58,7 @@ class Polycor_Insert_Test_WPDB {
     public $insert_id = 41;
     public $last_error = '';
     public $insert_result = 1;
+    public $insert_error = '';
     public $queries = [];
     public $lock_calls = [];
     public $release_calls = [];
@@ -92,6 +93,7 @@ class Polycor_Insert_Test_WPDB {
     }
 
     public function insert($table, $data, $format) {
+        $this->last_error = $this->insert_error;
         return $this->insert_result;
     }
 }
@@ -112,7 +114,7 @@ $wpdb->lock_calls = [];
 $wpdb->release_calls = [];
 
 $wpdb->insert_result = false;
-$wpdb->last_error = "Duplicate entry '12-4' for key 'unique_cat_attr'";
+$wpdb->insert_error = "Duplicate entry '12-4' for key 'unique_cat_attr'";
 $result = $db->insert_mapping(12, 4, 'color', 0);
 assert_same(true, $result instanceof WP_Error, 'returns a typed error for a failed insert');
 assert_same('duplicate_category_attribute', $result->get_error_code(), 'classifies unique-index conflicts separately');
