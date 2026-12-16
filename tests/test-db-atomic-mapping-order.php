@@ -59,6 +59,16 @@ class Polycor_Atomic_Order_Test_WPDB {
         return $query;
     }
 
+    public function get_var($query) {
+        if (strpos($query, 'GET_LOCK') !== false) {
+            return '1';
+        }
+        if (strpos($query, 'RELEASE_LOCK') !== false) {
+            return 1;
+        }
+        return null;
+    }
+
     public function get_row($query, $output = null) {
         return ['Engine' => $this->table_engine];
     }
