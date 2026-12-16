@@ -122,90 +122,61 @@ class PolyCor_DB {
             return false;
         }
 
-        // No iniciar una operación destructiva si la tabla no admite transacciones.
-        $table_status = $this->wpdb->get_row(
-            $this->wpdb->prepare(
-                "SHOW TABLE STATUS WHERE Name = %s",
-                $this->table_name
-            ),
-            ARRAY_A
-        );
-
-        if (
-            !is_array($table_status) ||
-            empty($table_status['Engine']) ||
-            strtolower($table_status['Engine']) !== 'innodb'
-        ) {
+        // Refuse destructive writes when the table cannot roll back.
+        if (!$this->supports_transactional_writes()) {
             return false;
         }
 
-        // Serialize full replacements for this category, including when its
-        // mapping set is empty (row locks alone cannot reliably do that).
-        $lock_name = 'polycor_map_' . md5($this->table_name . ':' . $category_id);
-        $lock_acquired = $this->wpdb->get_var(
-            $this->wpdb->prepare('SELECT GET_LOCK(%s, %d)', $lock_name, 5)
-        );
-
-        if ((string) $lock_acquired !== '1') {
+        $lock_name = $this->get_category_lock_name($category_id);
+        if (!$this->acquire_category_lock($lock_name)) {
             return false;
         }
 
-        if ($this->wpdb->query('START TRANSACTION') === false) {
-            $this->wpdb->get_var(
-                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
-            );
-            return false;
-        }
-
-        $deleted = $this->wpdb->delete(
-            $this->table_name,
-            array('category_id' => $category_id),
-            array('%d')
-        );
-
-        if ($deleted === false) {
-            $this->wpdb->query('ROLLBACK');
-            $this->wpdb->get_var(
-                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
-            );
-            return false;
-        }
-
-        foreach ($normalized_mappings as $mapping) {
-            $result = $this->wpdb->insert(
-                $this->table_name,
-                array(
-                    'category_id'    => $category_id,
-                    'attribute_id'   => absint($mapping['attribute_id'] ?? 0),
-                    'attribute_slug' => sanitize_title($mapping['attribute_slug'] ?? ''),
-                    'display_order'  => absint($mapping['display_order'] ?? 0),
-                    'is_active'      => 1,
-                ),
-                array('%d', '%d', '%s', '%d', '%d')
-            );
-
-            if ($result === false) {
-                $this->wpdb->query('ROLLBACK');
-                $this->wpdb->get_var(
-                    $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
-                );
+        try {
+            if ($this->wpdb->query('START TRANSACTION') === false) {
                 return false;
             }
-        }
 
-        if ($this->wpdb->query('COMMIT') === false) {
-            $this->wpdb->query('ROLLBACK');
-            $this->wpdb->get_var(
-                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
+            $deleted = $this->wpdb->delete(
+                $this->table_name,
+                array('category_id' => $category_id),
+                array('%d')
             );
-            return false;
+
+            if ($deleted === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            foreach ($normalized_mappings as $mapping) {
+                $result = $this->wpdb->insert(
+                    $this->table_name,
+                    array(
+                        'category_id'    => $category_id,
+                        'attribute_id'   => $mapping['attribute_id'],
+                        'attribute_slug' => $mapping['attribute_slug'],
+                        'display_order'  => $mapping['display_order'],
+                        'is_active'      => 1,
+                    ),
+                    array('%d', '%d', '%s', '%d', '%d')
+                );
+
+                if ($result === false) {
+                    $this->wpdb->query('ROLLBACK');
+                    return false;
+                }
+            }
+
+            if ($this->wpdb->query('COMMIT') === false) {
+                $this->wpdb->query('ROLLBACK');
+                return false;
+            }
+
+            return true;
+        } finally {
+            // Advisory locks survive transaction completion and must always be released.
+            $this->release_category_lock($lock_name);
         }
-
-        $this->wpdb->get_var(
-            $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
-        );
-
-        return true;
     }
 
     /**
