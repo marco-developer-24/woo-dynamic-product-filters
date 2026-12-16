@@ -29,6 +29,7 @@ class Polycor_Replace_Lock_Test_WPDB {
     public $fail_delete = false;
     public $fail_insert = false;
     public $fail_commit = false;
+    public $throw_insert = false;
     public $queries = [];
     public $lock_calls = [];
     public $release_calls = [];
@@ -68,6 +69,9 @@ class Polycor_Replace_Lock_Test_WPDB {
 
     public function insert($table, $data, $format) {
         $this->inserts[] = $data;
+        if ($this->throw_insert) {
+            throw new RuntimeException('Simulated insert exception');
+        }
         return $this->fail_insert ? false : 1;
     }
 }
@@ -100,5 +104,19 @@ $wpdb->lock_result = '0';
 assert_same(false, $db->replace_mappings_for_category(12, $mappings), 'rejects a lock timeout');
 assert_same([], $wpdb->queries, 'does not start a transaction when the lock is unavailable');
 assert_same(0, count($wpdb->release_calls), 'does not release a lock it did not acquire');
+
+$wpdb->queries = [];
+$wpdb->release_calls = [];
+$wpdb->lock_result = '1';
+$wpdb->throw_insert = true;
+$exception_caught = false;
+try {
+    $db->replace_mappings_for_category(12, $mappings);
+} catch (RuntimeException $exception) {
+    $exception_caught = true;
+}
+assert_same(true, $exception_caught, 'propagates unexpected insert exceptions');
+assert_same(['START TRANSACTION', 'ROLLBACK'], $wpdb->queries, 'rolls back the transaction after an insert exception');
+assert_same(1, count($wpdb->release_calls), 'releases the advisory lock after an insert exception');
 
 echo "\nAll category replacement lock tests passed.\n";
