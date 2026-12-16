@@ -126,7 +126,7 @@ $wpdb->lock_result = '1';
 $wpdb->queries = [];
 $wpdb->release_calls = [];
 $wpdb->insert_result = false;
-assert_same(false, $db->insert_mapping_at_next_order(8, 6, 'material'), 'reports insertion failure');
+assert_same(true, is_wp_error($db->insert_mapping_at_next_order(8, 6, 'material')), 'returns a typed error for insertion failure');
 assert_same(['START TRANSACTION', 'ROLLBACK'], $wpdb->queries, 'rolls back a failed insertion');
 assert_same(1, count($wpdb->release_calls), 'releases the lock after insertion failure');
 
