@@ -173,6 +173,9 @@ class PolyCor_DB {
             }
 
             return true;
+        } catch (Throwable $exception) {
+            $this->wpdb->query('ROLLBACK');
+            throw $exception;
         } finally {
             // Advisory locks survive transaction completion and must always be released.
             $this->release_category_lock($lock_name);
