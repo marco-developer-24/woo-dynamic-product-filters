@@ -126,7 +126,7 @@ $wpdb->queries = [];
 $wpdb->lock_calls = [];
 $wpdb->release_calls = [];
 
-$wpdb->last_error = 'Unknown column in field list';
+$wpdb->insert_error = 'Unknown column in field list';
 $result = $db->insert_mapping(12, 4, 'color', 0);
 assert_same(true, $result instanceof WP_Error, 'returns a typed error for other SQL failures');
 assert_same('mapping_insert_failed', $result->get_error_code(), 'does not misclassify unrelated database errors');
