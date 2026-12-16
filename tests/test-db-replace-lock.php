@@ -21,60 +21,8 @@ function assert_same($expected, $actual, $message) {
     echo "PASS: {$message}\n";
 }
 
-class Polycor_Replace_Lock_Test_WPDB {
-    public $prefix = 'wp_';
-    public $last_error = '';
-    public $insert_id = 1;
-    public $lock_result = '1';
-    public $fail_delete = false;
-    public $fail_insert = false;
-    public $fail_commit = false;
-    public $throw_insert = false;
-    public $queries = [];
-    public $lock_calls = [];
-    public $release_calls = [];
-    public $inserts = [];
-
-    public function prepare($query, ...$args) {
-        foreach ($args as $value) {
-            $replacement = is_int($value) ? (string) $value : "'" . addslashes((string) $value) . "'";
-            $query = preg_replace('/%[ds]/', $replacement, $query, 1);
-        }
-        return $query;
-    }
-
-    public function get_row($query, $format = null) { return ['Engine' => 'InnoDB']; }
-
-    public function get_var($query) {
-        if (strpos($query, 'GET_LOCK') !== false) {
-            $this->lock_calls[] = $query;
-            return $this->lock_result;
-        }
-        if (strpos($query, 'RELEASE_LOCK') !== false) {
-            $this->release_calls[] = $query;
-            return 1;
-        }
-        return null;
-    }
-
-    public function query($query) {
-        $this->queries[] = $query;
-        if ($query === 'COMMIT' && $this->fail_commit) return false;
-        return 1;
-    }
-
-    public function delete($table, $where, $format) {
-        return $this->fail_delete ? false : 2;
-    }
-
-    public function insert($table, $data, $format) {
-        $this->inserts[] = $data;
-        if ($this->throw_insert) {
-            throw new RuntimeException('Simulated insert exception');
-        }
-        return $this->fail_insert ? false : 1;
-    }
-}
+require_once __DIR__ . '/bootstrap/mock-wpdb.php';
+class_alias('Polycor_Test_WPDB', 'Polycor_Replace_Lock_Test_WPDB');
 
 require_once dirname(__DIR__) . '/includes/class-polycor-db.php';
 
