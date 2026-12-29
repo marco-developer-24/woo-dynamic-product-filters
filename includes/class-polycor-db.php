@@ -263,10 +263,13 @@ class PolyCor_DB {
             return false;
         }
 
+        $transaction_started = false;
+
         try {
             if ($this->wpdb->query('START TRANSACTION') === false) {
                 return false;
             }
+            $transaction_started = true;
 
             $inserted = $this->insert_mapping_unlocked(
                 $category_id,
@@ -277,15 +280,23 @@ class PolyCor_DB {
 
             if ($inserted === false || is_wp_error($inserted)) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return $inserted;
             }
 
             if ($this->wpdb->query('COMMIT') === false) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return false;
             }
 
+            $transaction_started = false;
             return $inserted;
+        } catch (Throwable $exception) {
+            if ($transaction_started) {
+                $this->wpdb->query('ROLLBACK');
+            }
+            throw $exception;
         } finally {
             $this->release_category_lock($lock_name);
         }
@@ -380,10 +391,13 @@ class PolyCor_DB {
             return false;
         }
 
+        $transaction_started = false;
+
         try {
             if ($this->wpdb->query('START TRANSACTION') === false) {
                 return false;
             }
+            $transaction_started = true;
 
             // The advisory lock serializes cooperating writers; row locks
             // protect the selected records during order calculation.
@@ -397,6 +411,7 @@ class PolyCor_DB {
 
             if (!is_array($existing)) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return false;
             }
 
@@ -414,15 +429,23 @@ class PolyCor_DB {
 
             if ($inserted === false || is_wp_error($inserted)) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return $inserted;
             }
 
             if ($this->wpdb->query('COMMIT') === false) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return false;
             }
 
+            $transaction_started = false;
             return $inserted;
+        } catch (Throwable $exception) {
+            if ($transaction_started) {
+                $this->wpdb->query('ROLLBACK');
+            }
+            throw $exception;
         } finally {
             // MySQL advisory locks survive transaction completion.
             $this->wpdb->get_var(
@@ -725,62 +748,65 @@ class PolyCor_DB {
             return false;
         }
 
-        $table_status = $this->wpdb->get_row(
-            $this->wpdb->prepare(
-                "SHOW TABLE STATUS WHERE Name = %s",
-                $this->table_name
-            ),
-            ARRAY_A
-        );
+        $transaction_started = false;
 
-        if (
-            !is_array($table_status) ||
-            empty($table_status['Engine']) ||
-            strtolower($table_status['Engine']) !== 'innodb'
-        ) {
+        try {
+            $table_status = $this->wpdb->get_row(
+                $this->wpdb->prepare(
+                    "SHOW TABLE STATUS WHERE Name = %s",
+                    $this->table_name
+                ),
+                ARRAY_A
+            );
+
+            if (
+                !is_array($table_status) ||
+                empty($table_status['Engine']) ||
+                strtolower($table_status['Engine']) !== 'innodb'
+            ) {
+                return false;
+            }
+
+            if ($this->wpdb->query('START TRANSACTION') === false) {
+                return false;
+            }
+            $transaction_started = true;
+
+            $deleted = $this->wpdb->delete(
+                $this->table_name,
+                array('category_id' => $category_id),
+                array('%d')
+            );
+
+            if ($deleted === false) {
+                $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
+                return false;
+            }
+
+            if ($this->wpdb->query('COMMIT') === false) {
+                $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
+                return false;
+            }
+
+            $transaction_started = false;
+
+            // Preserve the affected-row count: 0 means no mappings existed.
+            return $deleted;
+        } catch (Throwable $exception) {
+            if ($transaction_started) {
+                $this->wpdb->query('ROLLBACK');
+            }
+            throw $exception;
+        } finally {
+            // Advisory locks are connection-scoped and must always be released.
             $this->wpdb->get_var(
                 $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
             );
-            return false;
         }
-
-        if ($this->wpdb->query('START TRANSACTION') === false) {
-            $this->wpdb->get_var(
-                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
-            );
-            return false;
-        }
-
-        $deleted = $this->wpdb->delete(
-            $this->table_name,
-            array('category_id' => $category_id),
-            array('%d')
-        );
-
-        if ($deleted === false) {
-            $this->wpdb->query('ROLLBACK');
-            $this->wpdb->get_var(
-                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
-            );
-            return false;
-        }
-
-        if ($this->wpdb->query('COMMIT') === false) {
-            $this->wpdb->query('ROLLBACK');
-            $this->wpdb->get_var(
-                $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
-            );
-            return false;
-        }
-
-        $this->wpdb->get_var(
-            $this->wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock_name)
-        );
-
-        // Preserve the affected-row count: 0 means no mappings existed.
-        return $deleted;
     }
-    
+
     /**
      * Actualizar orden de visualización
      *
