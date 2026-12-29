@@ -263,10 +263,13 @@ class PolyCor_DB {
             return false;
         }
 
+        $transaction_started = false;
+
         try {
             if ($this->wpdb->query('START TRANSACTION') === false) {
                 return false;
             }
+            $transaction_started = true;
 
             $inserted = $this->insert_mapping_unlocked(
                 $category_id,
@@ -277,15 +280,23 @@ class PolyCor_DB {
 
             if ($inserted === false || is_wp_error($inserted)) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return $inserted;
             }
 
             if ($this->wpdb->query('COMMIT') === false) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return false;
             }
 
+            $transaction_started = false;
             return $inserted;
+        } catch (Throwable $exception) {
+            if ($transaction_started) {
+                $this->wpdb->query('ROLLBACK');
+            }
+            throw $exception;
         } finally {
             $this->release_category_lock($lock_name);
         }
@@ -380,10 +391,13 @@ class PolyCor_DB {
             return false;
         }
 
+        $transaction_started = false;
+
         try {
             if ($this->wpdb->query('START TRANSACTION') === false) {
                 return false;
             }
+            $transaction_started = true;
 
             // The advisory lock serializes cooperating writers; row locks
             // protect the selected records during order calculation.
@@ -397,6 +411,7 @@ class PolyCor_DB {
 
             if (!is_array($existing)) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return false;
             }
 
@@ -414,15 +429,23 @@ class PolyCor_DB {
 
             if ($inserted === false || is_wp_error($inserted)) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return $inserted;
             }
 
             if ($this->wpdb->query('COMMIT') === false) {
                 $this->wpdb->query('ROLLBACK');
+                $transaction_started = false;
                 return false;
             }
 
+            $transaction_started = false;
             return $inserted;
+        } catch (Throwable $exception) {
+            if ($transaction_started) {
+                $this->wpdb->query('ROLLBACK');
+            }
+            throw $exception;
         } finally {
             // MySQL advisory locks survive transaction completion.
             $this->wpdb->get_var(
